@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#12142b" />
+    <meta name="description" content="AlphaLearn: learn Finding Alphas by playing" />
+    <meta property="og:title" content="AlphaLearn" />
+    <meta property="og:description" content="Learn the ideas behind alpha research with small simulators and quick quizzes." />
+    <meta property="og:type" content="website" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <title>AlphaLearn: learn Finding Alphas by playing</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      try {
+        var s = JSON.parse(localStorage.getItem('alphaLearn.v1'))
+        if (s && s.version === 2 && ['scope', 'notebook', 'market', 'stickers'].indexOf(s.theme) !== -1) {
+          document.documentElement.dataset.look = s.theme
+          var bar = { scope: '#12142b', notebook: '#ffffff', market: '#fde8da', stickers: '#d62839' }[s.theme]
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', bar)
+        }
+      } catch (e) {}
+    </script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

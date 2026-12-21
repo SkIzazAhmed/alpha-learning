@@ -1,0 +1,460 @@
+/* Lab notebook. Colour tokens ending in an HSL triple (--background, --muted, --accent ...)
+   feed the shadcn/Tailwind classes the shared labs use; --chart-* are plain colours. */
+html[data-look='notebook'] {
+  --bg: #ffffff;
+  --ink: #16297a;
+  --ink-deep: #101a4d;
+  --ink-muted: #3a4a8a;
+  --pen: #1b3a9e;
+  --red: #e5484d;
+  --red-text: #c9282d; /* red for text: 5.5:1 on white */
+  --rule: rgba(27, 58, 158, 0.35);
+  --paper: #eef1fb;
+  --good: #14693f;
+  --good-bg: #e3f4ea;
+  --bad: #b3202a;
+  --bad-bg: #fdecec;
+
+  --accent: 229 69% 28%; /* ink #16297a */
+  --accent-foreground: 0 0% 100%;
+  --muted: 227 67% 96%; /* #eef1fb */
+  --muted-foreground: 228 41% 38%; /* #3a4a8a */
+
+  --background: 0 0% 100%;
+  --foreground: 229 69% 28%;
+  --primary: 229 69% 28%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 228 50% 85%; /* slider track */
+  --secondary-foreground: 229 69% 28%;
+  --border: 229 40% 62%;
+  --input: 229 40% 62%;
+  --ring: 229 69% 28%;
+  --radius: 0.25rem;
+
+  --chart-1: #16297a;
+  --chart-2: #c9282d;
+  --chart-3: #14693f;
+  --chart-4: #a85a05;
+  --chart-grid: rgba(27, 58, 158, 0.25);
+  --chart-text: #3a4a8a;
+
+  --font-heading: 'Schibsted Grotesk', system-ui, sans-serif;
+  --font-body: 'Schibsted Grotesk', system-ui, sans-serif;
+  --font-hand: Caveat, 'Segoe Print', cursive;
+
+  background: var(--bg);
+  color: var(--ink);
+  color-scheme: light;
+}
+
+/* Graph paper: 20px grid and the red margin line at 44px, behind every screen. */
+html[data-look='notebook'] body {
+  position: relative;
+  min-height: 100vh;
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(rgba(27, 58, 158, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(27, 58, 158, 0.1) 1px, transparent 1px);
+  background-size: 20px 20px;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+html[data-look='notebook'] body::before {
+  content: '';
+  position: absolute;
+  left: 44px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--red);
+  pointer-events: none;
+  z-index: 0;
+}
+
+html[data-look='notebook'] a {
+  color: var(--ink);
+  text-decoration: none;
+}
+html[data-look='notebook'] a:hover {
+  color: #0b1650;
+}
+
+/* Visible keyboard focus everywhere interactive (including picker tiles). */
+html[data-look='notebook'] :is(a, button, input, select, textarea, [role='radio'], [role='slider'], [tabindex]):focus-visible {
+  outline: 3px solid #16297a;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px #ffffff;
+}
+
+html[data-look='notebook'] code {
+  color: var(--ink-deep);
+  background: var(--paper);
+  padding: 0 4px;
+  border-radius: 3px;
+}
+
+/* ---------- Home ---------- */
+html[data-look='notebook'] .nb-home,
+html[data-look='notebook'] .nb-station {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  margin: 0 auto;
+  max-width: 640px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-family: var(--font-body);
+  padding-left: 60px;
+}
+html[data-look='notebook'] .nb-home {
+  padding: 32px 22px 28px 60px;
+}
+html[data-look='notebook'] .nb-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+html[data-look='notebook'] .nb-head h1 {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--ink-deep);
+}
+html[data-look='notebook'] .nb-sub {
+  margin: 4px 0 0;
+  font-family: var(--font-hand);
+  font-size: 24px;
+  color: var(--pen);
+}
+html[data-look='notebook'] .nb-stamp {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 2.5px solid var(--red);
+  border-radius: 50%;
+  padding: 10px 12px;
+  transform: rotate(-6deg);
+  text-align: center;
+  color: var(--red-text);
+  font-family: var(--font-hand);
+  line-height: 1;
+  background: #ffffff;
+}
+html[data-look='notebook'] .nb-stamp-num {
+  font-size: 30px;
+  font-weight: 700;
+}
+html[data-look='notebook'] .nb-stamp-of {
+  font-size: 18px;
+}
+html[data-look='notebook'] .nb-contents-h {
+  margin: 6px 0 -8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+html[data-look='notebook'] .nb-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+html[data-look='notebook'] .nb-list li {
+  margin: 0;
+  background: #ffffff;
+}
+html[data-look='notebook'] .nb-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  border-bottom: 1.5px solid var(--rule);
+}
+html[data-look='notebook'] .nb-box {
+  flex: none;
+  color: var(--ink);
+}
+html[data-look='notebook'] .nb-title {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 600;
+}
+html[data-look='notebook'] .nb-page {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+html[data-look='notebook'] .nb-row.is-done .nb-title {
+  text-decoration: line-through;
+  text-decoration-color: rgba(229, 72, 77, 0.6);
+  text-decoration-thickness: 2px;
+}
+html[data-look='notebook'] .nb-row.is-next .nb-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink-deep);
+}
+html[data-look='notebook'] .nb-row:hover .nb-title {
+  text-decoration: underline;
+}
+html[data-look='notebook'] .nb-row.is-done:hover .nb-title {
+  text-decoration: line-through underline;
+}
+html[data-look='notebook'] .nb-note {
+  margin: 0;
+  padding: 4px 0 8px 52px;
+  font-family: var(--font-hand);
+  font-size: 24px;
+  line-height: 1.1;
+  color: var(--red-text);
+  transform: rotate(-3deg);
+  transform-origin: left center;
+  border-bottom: 1.5px solid var(--rule);
+}
+html[data-look='notebook'] .nb-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  margin-top: auto;
+  padding: 8px 16px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #ffffff !important;
+  font-size: 18px;
+  font-weight: 800;
+  text-align: center;
+}
+html[data-look='notebook'] .nb-cta:hover {
+  background: #0b1650;
+}
+html[data-look='notebook'] .nb-foot {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+  background: #ffffff;
+}
+html[data-look='notebook'] .nb-settings {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: underline !important;
+  align-self: flex-start;
+}
+
+/* ---------- Station shell ---------- */
+html[data-look='notebook'] .nb-station {
+  padding: 18px 20px 32px 60px;
+  gap: 16px;
+}
+html[data-look='notebook'] .nb-back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-weight: 600;
+  font-size: 16px;
+}
+html[data-look='notebook'] .nb-where {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+html[data-look='notebook'] .nb-station h1 {
+  margin: 2px 0 0;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--ink-deep);
+}
+html[data-look='notebook'] .nb-station-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+html[data-look='notebook'] .nb-station-body > p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  background: rgba(255, 255, 255, 0.85);
+}
+html[data-look='notebook'] .nb-station-body h2,
+html[data-look='notebook'] .nb-station-body h3 {
+  color: var(--ink-deep);
+  font-weight: 800;
+}
+html[data-look='notebook'] .nb-station-body h3 {
+  margin: 8px 0 0;
+}
+html[data-look='notebook'] .nb-station-body [role='img'],
+html[data-look='notebook'] .nb-station-body .recharts-wrapper {
+  max-width: 100%;
+}
+/* Lab cards: white ink-bordered panels with a hard offset shadow, like the mock-up. */
+html[data-look='notebook'] .nb-station-body :is(.rounded-lg, .rounded-md, .rounded-xl, .border) {
+  border-color: var(--ink);
+}
+html[data-look='notebook'] .nb-station-body :is(.bg-card, .bg-background, .bg-muted) {
+  background-color: #ffffff;
+}
+html[data-look='notebook'] .nb-station-body [role='slider'] {
+  background: #ffffff;
+  border: 3px solid var(--ink);
+}
+html[data-look='notebook'] .nb-pager {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+html[data-look='notebook'] .nb-prev,
+html[data-look='notebook'] .nb-next {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 2px solid var(--ink);
+  font-weight: 800;
+  text-align: center;
+  background: #ffffff;
+}
+html[data-look='notebook'] .nb-next {
+  background: var(--ink);
+  color: #ffffff !important;
+}
+html[data-look='notebook'] .nb-prev:hover {
+  background: var(--paper);
+}
+html[data-look='notebook'] .nb-next:hover {
+  background: #0b1650;
+}
+
+/* ---------- Shared station markup (src/station) ---------- */
+html[data-look='notebook'] .station-challenge {
+  background: #ffffff;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: 4px 4px 0 rgba(22, 41, 122, 0.18);
+  padding: 14px 16px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+html[data-look='notebook'] .station-challenge h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink-deep);
+}
+html[data-look='notebook'] .station-challenge p {
+  margin: 0;
+}
+html[data-look='notebook'] .station-challenge p:last-child {
+  margin-top: 6px;
+  font-family: var(--font-hand);
+  font-size: 24px;
+  line-height: 1.1;
+  color: var(--red-text);
+}
+
+html[data-look='notebook'] .station-quiz {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 4px 0;
+}
+html[data-look='notebook'] .station-quiz h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--ink-deep);
+}
+html[data-look='notebook'] .station-question {
+  min-width: 0;
+}
+html[data-look='notebook'] .station-question legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+html[data-look='notebook'] .station-question button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 2px solid rgba(22, 41, 122, 0.45);
+  border-radius: 4px;
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+html[data-look='notebook'] .station-question button:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--paper);
+}
+html[data-look='notebook'] .station-question button:disabled {
+  cursor: default;
+}
+/* Selected: solid ink border, tinted paper and a leading dot, never colour alone. */
+html[data-look='notebook'] .station-question button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--paper);
+  font-weight: 600;
+}
+html[data-look='notebook'] .station-question button[aria-pressed='true']::before {
+  content: '\2022\00a0';
+}
+/* Right answer (locked after a right pick) and wrong pick (still open). */
+html[data-look='notebook'] .station-question button[aria-pressed='true']:disabled {
+  border-color: var(--good);
+  background: var(--good-bg);
+  color: var(--good);
+}
+html[data-look='notebook'] .station-question button[aria-pressed='true']:disabled::before {
+  content: '\2713\00a0';
+}
+html[data-look='notebook'] .station-question button[aria-pressed='true']:not(:disabled) {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+html[data-look='notebook'] .station-question button[aria-pressed='true']:not(:disabled)::before {
+  content: '\2715\00a0';
+}
+html[data-look='notebook'] .station-question p[role='status'] {
+  margin: 4px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+html[data-look='notebook'] .station-question p[role='status']:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-look='notebook'] *,
+  html[data-look='notebook'] *::before,
+  html[data-look='notebook'] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

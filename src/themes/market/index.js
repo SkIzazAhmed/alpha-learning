@@ -1,0 +1,20 @@
+import { lazy } from 'react'
+import PickerTile from './PickerTile.jsx'
+// Tokens load eagerly so the saved look paints with the first frame.
+import './tokens.css'
+
+// Layouts load on demand, only for the chosen look.
+const Home = lazy(() => import('./Home.jsx'))
+const StationShell = lazy(() => import('./StationShell.jsx'))
+
+// Fonts load on demand, only once this look is chosen. Latin subset only.
+function loadFonts() {
+  return Promise.all([
+    import('@fontsource/libre-franklin/latin-400.css'),
+    import('@fontsource/libre-franklin/latin-600.css'),
+    import('@fontsource/libre-franklin/latin-800.css'),
+    import('@fontsource/libre-franklin/latin-900.css'),
+  ]).catch(() => {})
+}
+
+export default { Home, StationShell, PickerTile, loadFonts }

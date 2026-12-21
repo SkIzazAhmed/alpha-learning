@@ -1,0 +1,412 @@
+/* Signal scope. Colour tokens ending in an HSL triple (--background, --muted, --accent ...)
+   feed the shadcn/Tailwind classes the shared labs use; --chart-* are plain colours. */
+html[data-look='scope'] {
+  --bg: #12142b;
+  --ink: #e8eaff;
+  --panel: #0f1126;
+  --panel-2: #1b1e3d;
+  --line: #3a3f78;
+  --grid: #262a55;
+  --soft: #c7cbef;
+  --on-accent: #0b1a2b;
+  --good: #4ade80;
+  --bad: #ff8a8a;
+
+  --accent: 188 86% 53%; /* cyan #22d3ee */
+  --accent-foreground: 212 59% 11%;
+  --muted: 235 39% 17%; /* panel #1b1e3d */
+  --muted-foreground: 234 41% 76%; /* #a9aedb */
+
+  --background: 235 41% 12%;
+  --foreground: 235 100% 95%;
+  --primary: 188 86% 53%;
+  --primary-foreground: 212 59% 11%;
+  --secondary: 235 35% 35%; /* slider track */
+  --secondary-foreground: 235 100% 95%;
+  --border: 235 35% 35%;
+  --input: 235 35% 35%;
+  --ring: 188 86% 53%;
+  --radius: 0.625rem;
+
+  --chart-1: #22d3ee;
+  --chart-2: #ff4fd8;
+  --chart-3: #4ade80;
+  --chart-4: #ff9f1c;
+  --chart-grid: #3a3f78;
+  --chart-text: #a9aedb;
+
+  --font-heading: 'Chakra Petch', system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+
+  background: var(--bg);
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+html[data-look='scope'] body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+html[data-look='scope'] a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* Visible keyboard focus on everything interactive, in the look's accent. */
+html[data-look='scope'] :is(a, button, input, select, textarea, [role='radio'], [role='slider'], [tabindex]):focus-visible {
+  outline: 3px solid #22d3ee;
+  outline-offset: 2px;
+}
+
+html[data-look='scope'] code {
+  color: var(--ink);
+}
+
+/* ---------- Home ---------- */
+html[data-look='scope'] .scope-home,
+html[data-look='scope'] .scope-station {
+  box-sizing: border-box;
+  margin: 0 auto;
+  max-width: 640px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-family: var(--font-body);
+}
+html[data-look='scope'] .scope-home {
+  padding: 24px 22px;
+}
+html[data-look='scope'] .scope-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+html[data-look='scope'] .scope-head h1 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1;
+}
+html[data-look='scope'] .scope-head p {
+  margin: 6px 0 0;
+  font-size: 16px;
+  color: #a9aedb;
+}
+html[data-look='scope'] .scope-xp {
+  text-align: right;
+  font-family: var(--font-heading);
+}
+html[data-look='scope'] .scope-xp-num {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  color: #f5d90a;
+}
+html[data-look='scope'] .scope-xp-of {
+  font-size: 14px;
+  color: #a9aedb;
+}
+html[data-look='scope'] .scope-screen {
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  padding: 8px 0;
+  overflow: hidden;
+}
+html[data-look='scope'] .scope-channels {
+  display: flex;
+  flex-direction: column;
+}
+html[data-look='scope'] .scope-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--grid);
+}
+html[data-look='scope'] .scope-row:last-child {
+  border-bottom: 0;
+}
+html[data-look='scope'] .scope-ch {
+  width: 44px;
+  flex: none;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ch);
+}
+html[data-look='scope'] .scope-name {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--soft);
+}
+html[data-look='scope'] .scope-status {
+  font-size: 14px;
+  color: #a9aedb;
+  text-align: right;
+}
+html[data-look='scope'] .scope-row.is-done .scope-status {
+  color: var(--ch);
+}
+html[data-look='scope'] .scope-row.is-done .scope-name {
+  color: var(--ink);
+}
+html[data-look='scope'] .scope-row.is-next {
+  min-height: 56px;
+  background: #1c2050;
+  margin: 0 -12px;
+  padding: 0 12px;
+  border-radius: 8px;
+}
+html[data-look='scope'] .scope-row.is-next .scope-ch {
+  font-weight: 700;
+}
+html[data-look='scope'] .scope-row.is-next .scope-name {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink);
+}
+html[data-look='scope'] .scope-row.is-next .scope-status {
+  color: var(--ch);
+}
+html[data-look='scope'] .scope-row:hover .scope-name {
+  color: #fff;
+}
+html[data-look='scope'] .scope-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  margin-top: auto;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: var(--ch);
+  color: var(--on-accent) !important;
+  font-family: var(--font-heading);
+  font-size: 19px;
+  font-weight: 700;
+  text-align: center;
+}
+html[data-look='scope'] .scope-cta:hover {
+  filter: brightness(1.1);
+}
+html[data-look='scope'] .scope-settings {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font-size: 16px;
+  color: #a9aedb !important;
+  text-decoration: underline !important;
+}
+
+/* ---------- Station shell ---------- */
+html[data-look='scope'] .scope-station {
+  padding: 12px 22px 32px;
+}
+html[data-look='scope'] .scope-back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-weight: 500;
+  font-size: 16px;
+  color: #a9aedb !important;
+}
+html[data-look='scope'] .scope-station-ch {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--ch);
+}
+html[data-look='scope'] .scope-station h1 {
+  margin: 2px 0 0;
+  font-family: var(--font-heading);
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+}
+html[data-look='scope'] .scope-station-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+html[data-look='scope'] .scope-station-body > p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--soft);
+}
+html[data-look='scope'] .scope-station-body > p:last-child {
+  color: #a9aedb;
+}
+html[data-look='scope'] .scope-station-body h2,
+html[data-look='scope'] .scope-station-body h3 {
+  font-family: var(--font-heading);
+}
+html[data-look='scope'] .scope-station-body h3 {
+  margin: 8px 0 0;
+}
+html[data-look='scope'] .scope-station-body [role='img'],
+html[data-look='scope'] .scope-station-body .recharts-wrapper {
+  max-width: 100%;
+}
+html[data-look='scope'] .scope-pager {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+html[data-look='scope'] .scope-prev,
+html[data-look='scope'] .scope-next {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 700;
+}
+html[data-look='scope'] .scope-prev {
+  gap: 8px;
+  border: 2px solid var(--line);
+  color: #c7cbef !important;
+  font-size: 16px;
+}
+html[data-look='scope'] .scope-next {
+  justify-content: space-between;
+  border: 2px solid var(--ch);
+}
+html[data-look='scope'] .scope-next svg {
+  color: var(--ch);
+}
+html[data-look='scope'] .scope-next:hover {
+  background: #1c2050;
+}
+
+/* ---------- Shared station markup (src/station) ---------- */
+html[data-look='scope'] .station-challenge {
+  border: 2px solid #f5d90a;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+html[data-look='scope'] .station-challenge h2 {
+  margin: 0 0 4px;
+  font-family: var(--font-heading);
+  font-size: 16px;
+  font-weight: 700;
+  color: #f5d90a;
+}
+html[data-look='scope'] .station-challenge p {
+  margin: 0;
+}
+html[data-look='scope'] .station-challenge p:last-child {
+  margin-top: 6px;
+  font-family: var(--font-heading);
+  font-size: 15px;
+  color: #f5d90a;
+}
+
+html[data-look='scope'] .station-quiz {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+html[data-look='scope'] .station-quiz h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 700;
+}
+html[data-look='scope'] .station-question {
+  min-width: 0;
+}
+html[data-look='scope'] .station-question legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 500;
+}
+html[data-look='scope'] .station-question button {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  margin: 0 0 8px;
+  padding: 10px 14px 10px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+html[data-look='scope'] .station-question button:hover:not(:disabled) {
+  border-color: #a9aedb;
+}
+html[data-look='scope'] .station-question button:disabled {
+  cursor: default;
+  color: #c7cbef;
+}
+/* Selected: thicker cyan border plus a dot, never colour alone. */
+html[data-look='scope'] .station-question button[aria-pressed='true'] {
+  border: 2px solid #22d3ee;
+  font-weight: 600;
+}
+html[data-look='scope'] .station-question button[aria-pressed='true']::before {
+  content: '\2022\00a0';
+}
+/* Right answer (locked after a right pick) and wrong pick (still open). */
+html[data-look='scope'] .station-question button[aria-pressed='true']:disabled {
+  border-color: var(--good);
+  background: #163a33;
+  color: var(--ink);
+}
+html[data-look='scope'] .station-question button[aria-pressed='true']:disabled::before {
+  content: '\2713\00a0';
+  color: var(--good);
+}
+html[data-look='scope'] .station-question button[aria-pressed='true']:not(:disabled) {
+  border-color: var(--bad);
+  background: #3a1a2e;
+}
+html[data-look='scope'] .station-question button[aria-pressed='true']:not(:disabled)::before {
+  content: '\2715\00a0';
+  color: var(--bad);
+}
+html[data-look='scope'] .station-question p[role='status'] {
+  margin: 4px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--soft);
+}
+html[data-look='scope'] .station-question p[role='status']:empty {
+  display: none;
+}
+html[data-look='scope'] .station-question p[role='status'] strong {
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-look='scope'] *,
+  html[data-look='scope'] *::before,
+  html[data-look='scope'] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

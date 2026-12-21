@@ -1,0 +1,426 @@
+/* Market page. Colour tokens ending in an HSL triple (--background, --muted, --accent ...)
+   feed the shadcn/Tailwind classes the shared labs use; --chart-* are plain colours. */
+html[data-look='market'] {
+  --bg: #fde8da;
+  --ink: #231f20;
+  --teal: #0d7680; /* finished: 4.5:1 on the pink */
+  --claret: #990f3d; /* in progress and accent */
+  --rule: #e8c4ac;
+  --rule-strong: #a07c64;
+  --card: #fff4ec;
+  --good: #0d7680;
+  --good-bg: #e2f1f1;
+  --bad: #990f3d;
+  --bad-bg: #fbe0e5;
+
+  --accent: 340 82% 33%; /* claret #990f3d */
+  --accent-foreground: 0 0% 100%;
+  --muted: 24 100% 96%; /* #fff4ec */
+  --muted-foreground: 21 17% 37%; /* #6e5a4f */
+
+  --background: 24 90% 92%; /* #fde8da */
+  --foreground: 345 5% 13%; /* #231f20 */
+  --primary: 340 82% 33%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 25 56% 77%; /* slider track #e8c4ac */
+  --secondary-foreground: 345 5% 13%;
+  --border: 24 24% 51%;
+  --input: 24 24% 51%;
+  --ring: 340 82% 33%;
+  --radius: 0;
+
+  --chart-1: #0d7680;
+  --chart-2: #990f3d;
+  --chart-3: #231f20;
+  --chart-4: #8a5a00;
+  --chart-grid: #e8c4ac;
+  --chart-text: #6e5a4f;
+
+  --font-heading: 'Libre Franklin', system-ui, sans-serif;
+  --font-body: 'Libre Franklin', system-ui, sans-serif;
+
+  background: var(--bg);
+  color: var(--ink);
+  color-scheme: light;
+}
+
+html[data-look='market'] body {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-look='market'] a {
+  color: var(--ink);
+  text-decoration: none;
+}
+html[data-look='market'] a:hover {
+  color: var(--claret);
+}
+
+/* Visible keyboard focus everywhere interactive (including picker tiles and sliders). */
+html[data-look='market'] :is(a, button, input, select, textarea, [role='radio'], [role='slider'], [tabindex]):focus-visible {
+  outline: 3px solid #990f3d;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px #fde8da;
+}
+
+html[data-look='market'] code {
+  color: var(--ink);
+  background: var(--card);
+  padding: 0 4px;
+}
+
+/* ---------- Home ---------- */
+html[data-look='market'] .mk-home,
+html[data-look='market'] .mk-station {
+  box-sizing: border-box;
+  margin: 0 auto;
+  max-width: 640px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+html[data-look='market'] .mk-home {
+  padding: 24px 22px 28px;
+}
+html[data-look='market'] .mk-masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+  border-bottom: 4px solid var(--ink);
+  padding-bottom: 10px;
+}
+html[data-look='market'] .mk-masthead h1 {
+  margin: 0;
+  font-size: 38px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+html[data-look='market'] .mk-date {
+  font-size: 14px;
+  color: #6e5a4f;
+  white-space: nowrap;
+}
+html[data-look='market'] .mk-score {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+}
+html[data-look='market'] .mk-xp {
+  font-size: 52px;
+  font-weight: 900;
+  line-height: 1;
+}
+html[data-look='market'] .mk-xp-unit {
+  font-size: 17px;
+  font-weight: 600;
+}
+html[data-look='market'] .mk-xp-of {
+  font-size: 16px;
+  color: #6e5a4f;
+}
+html[data-look='market'] .mk-closed {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--teal);
+}
+html[data-look='market'] .mk-chart {
+  display: block;
+  max-width: 440px;
+  width: 100%;
+  height: auto;
+}
+html[data-look='market'] .mk-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+html[data-look='market'] .mk-table thead tr {
+  border-bottom: 2px solid var(--ink);
+}
+html[data-look='market'] .mk-table th {
+  font-weight: 800;
+}
+html[data-look='market'] .mk-table thead th {
+  padding: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6e5a4f;
+}
+html[data-look='market'] .mk-table tbody tr {
+  border-bottom: 1px solid var(--rule);
+}
+html[data-look='market'] .mk-l {
+  text-align: left;
+}
+html[data-look='market'] .mk-r {
+  text-align: right;
+}
+html[data-look='market'] .mk-table td,
+html[data-look='market'] .mk-table tbody th {
+  padding: 0;
+}
+html[data-look='market'] .mk-name a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+}
+html[data-look='market'] .mk-table tr.is-next .mk-name a {
+  color: var(--claret);
+}
+html[data-look='market'] .mk-status {
+  font-weight: 600;
+  color: #6e5a4f;
+}
+html[data-look='market'] .mk-status.is-closed {
+  color: var(--teal);
+  font-weight: 800;
+}
+html[data-look='market'] .mk-status.is-trading {
+  color: var(--claret);
+  font-weight: 800;
+}
+html[data-look='market'] .mk-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  margin-top: auto;
+  padding: 8px 16px;
+  background: var(--claret);
+  color: #ffffff !important;
+  font-size: 18px;
+  font-weight: 800;
+  text-align: center;
+}
+html[data-look='market'] .mk-cta:hover {
+  background: #7a0c31;
+}
+html[data-look='market'] .mk-settings {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  align-self: flex-start;
+  font-weight: 600;
+  text-decoration: underline !important;
+}
+
+/* ---------- Station shell ---------- */
+html[data-look='market'] .mk-station {
+  padding: 12px 22px 32px;
+}
+html[data-look='market'] .mk-back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-weight: 600;
+  font-size: 16px;
+  color: #6e5a4f !important;
+}
+html[data-look='market'] .mk-back:hover {
+  color: var(--claret) !important;
+}
+html[data-look='market'] .mk-station-head {
+  border-top: 4px solid var(--ink);
+  padding-top: 10px;
+}
+html[data-look='market'] .mk-station-head h1 {
+  margin: 0;
+  font-size: 46px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+html[data-look='market'] .mk-meta {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: #6e5a4f;
+}
+html[data-look='market'] .mk-station-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+html[data-look='market'] .mk-station-body > p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+html[data-look='market'] .mk-station-body h2,
+html[data-look='market'] .mk-station-body h3 {
+  font-weight: 900;
+  color: var(--ink);
+}
+html[data-look='market'] .mk-station-body [role='img'],
+html[data-look='market'] .mk-station-body .recharts-wrapper {
+  max-width: 100%;
+}
+/* Lab cards: lighter paper with a thin rule, square corners. */
+html[data-look='market'] .mk-station-body :is(.rounded-lg, .rounded-md, .rounded-xl, .border) {
+  border-color: var(--rule-strong);
+  border-radius: 0;
+}
+html[data-look='market'] .mk-station-body :is(.bg-card, .bg-background, .bg-muted) {
+  background-color: var(--card);
+}
+html[data-look='market'] .mk-station-body [role='slider'] {
+  background: #ffffff;
+  border: 3px solid var(--claret);
+}
+html[data-look='market'] .mk-pager {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+html[data-look='market'] .mk-prev {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 6px 16px;
+  border: 2px solid var(--ink);
+  font-weight: 800;
+}
+html[data-look='market'] .mk-prev:hover {
+  background: var(--card);
+}
+html[data-look='market'] .mk-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 58px;
+  padding: 0 16px;
+  background: var(--ink);
+  color: #fde8da !important;
+  font-size: 18px;
+  font-weight: 800;
+}
+html[data-look='market'] .mk-next:hover {
+  background: #3a3032;
+}
+
+/* ---------- Shared station markup (src/station) ---------- */
+html[data-look='market'] .station-challenge {
+  background: var(--claret);
+  color: #ffffff;
+  padding: 14px 16px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+html[data-look='market'] .station-challenge h2 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+}
+html[data-look='market'] .station-challenge p {
+  margin: 0;
+}
+html[data-look='market'] .station-challenge p:last-child {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+html[data-look='market'] .station-quiz {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+html[data-look='market'] .station-quiz h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+}
+html[data-look='market'] .station-question {
+  min-width: 0;
+}
+html[data-look='market'] .station-question legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+html[data-look='market'] .station-question button {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  margin: 0 0 8px;
+  padding: 10px 14px;
+  border: 1.5px solid #a07c64;
+  border-radius: 0;
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+html[data-look='market'] .station-question button:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: #ffffff;
+}
+html[data-look='market'] .station-question button:disabled {
+  cursor: default;
+}
+/* Selected: heavy ink border, bold text and a leading mark, never colour alone. */
+html[data-look='market'] .station-question button[aria-pressed='true'] {
+  border: 2px solid var(--ink);
+  background: #ffffff;
+  font-weight: 800;
+}
+html[data-look='market'] .station-question button[aria-pressed='true']::before {
+  content: '\2022\00a0';
+}
+/* Right answer (locked after a right pick): teal fill. Wrong pick (still open): claret outline. */
+html[data-look='market'] .station-question button[aria-pressed='true']:disabled {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: #ffffff;
+}
+html[data-look='market'] .station-question button[aria-pressed='true']:disabled::before {
+  content: '\2713\00a0';
+}
+html[data-look='market'] .station-question button[aria-pressed='true']:not(:disabled) {
+  border: 2px solid var(--claret);
+  background: var(--bad-bg);
+  color: var(--claret);
+}
+html[data-look='market'] .station-question button[aria-pressed='true']:not(:disabled)::before {
+  content: '\2715\00a0';
+}
+html[data-look='market'] .station-question p[role='status'] {
+  margin: 4px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+html[data-look='market'] .station-question p[role='status']:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-look='market'] *,
+  html[data-look='market'] *::before,
+  html[data-look='market'] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

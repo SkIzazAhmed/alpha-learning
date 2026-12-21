@@ -1,0 +1,524 @@
+/* Sticker album. Colour tokens ending in an HSL triple (--background, --muted, --accent ...)
+   feed the shadcn/Tailwind classes the shared labs use; --chart-* are plain colours. */
+html[data-look='stickers'] {
+  --bg: #ffffff;
+  --ink: #1d1a1f;
+  --red: #d62839; /* album band; 4.97:1 with white text */
+  --yellow: #ffc400;
+  --slot: #ecebe7;
+  --slot-line: #c9c6bf;
+  --muted-ink: #6f6a73; /* 5.27:1 on white */
+  --good: #1fbf8f;
+  --bad: #d62839;
+  --bad-bg: #fde7ea;
+
+  --accent: 354 70% 49%; /* red #d62839 */
+  --accent-foreground: 0 0% 100%;
+  --muted: 48 9% 92%; /* slot grey #ecebe7 */
+  --muted-foreground: 276 4% 43%; /* #6f6a73 */
+
+  --background: 0 0% 100%;
+  --foreground: 285 11% 11%; /* #1d1a1f */
+  --primary: 285 11% 11%;
+  --primary-foreground: 45 100% 50%; /* yellow on ink */
+  --secondary: 48 9% 92%;
+  --secondary-foreground: 285 11% 11%;
+  --border: 285 11% 11%;
+  --input: 285 11% 11%;
+  --ring: 285 11% 11%;
+  --radius: 0.875rem;
+
+  --chart-1: #d62839;
+  --chart-2: #1d1a1f;
+  --chart-3: #3f7fd0;
+  --chart-4: #7b4bf0;
+  --chart-grid: #c9c6bf;
+  --chart-text: #6f6a73;
+
+  --font-heading: 'Rubik', system-ui, sans-serif;
+  --font-body: 'Rubik', system-ui, sans-serif;
+
+  background: var(--bg);
+  color: var(--ink);
+  color-scheme: light;
+}
+
+html[data-look='stickers'] body {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+html[data-look='stickers'] a {
+  color: var(--ink);
+  text-decoration: none;
+}
+html[data-look='stickers'] a:hover {
+  color: var(--red);
+}
+
+/* Visible keyboard focus everywhere interactive (including picker tiles and sliders). */
+html[data-look='stickers'] :is(a, button, input, select, textarea, [role='radio'], [role='slider'], [tabindex]):focus-visible {
+  outline: 3px solid #1d1a1f;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px #ffc400;
+}
+
+html[data-look='stickers'] code {
+  color: var(--ink);
+  background: var(--slot);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+html[data-look='stickers'] .sk-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Home ---------- */
+html[data-look='stickers'] .sk-home,
+html[data-look='stickers'] .sk-station {
+  box-sizing: border-box;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-body);
+}
+html[data-look='stickers'] .sk-band {
+  background: var(--red);
+  color: #ffffff;
+}
+html[data-look='stickers'] .sk-band-in {
+  box-sizing: border-box;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 26px 22px 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+html[data-look='stickers'] .sk-band h1 {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1;
+}
+html[data-look='stickers'] .sk-band p {
+  margin: 6px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+html[data-look='stickers'] .sk-band .sk-xp {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.1;
+  text-align: right;
+  white-space: nowrap;
+}
+html[data-look='stickers'] .sk-body {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 20px 26px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+html[data-look='stickers'] .sk-album {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+html[data-look='stickers'] .sk-album > li {
+  display: flex;
+}
+html[data-look='stickers'] .sk-slot {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 168px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 8px;
+}
+html[data-look='stickers'] .sk-slot.is-done {
+  background: var(--slot);
+}
+html[data-look='stickers'] .sk-slot.is-next {
+  background: var(--slot);
+  border: 3px solid var(--ink);
+}
+html[data-look='stickers'] .sk-slot.is-idle {
+  border: 3px dashed var(--slot-line);
+  color: var(--muted-ink);
+}
+html[data-look='stickers'] .sk-slot.is-idle:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+html[data-look='stickers'] .sk-sticker {
+  box-sizing: border-box;
+  width: 128px;
+  height: 140px;
+  border-radius: 16px;
+  border: 6px solid #ffffff;
+  box-shadow: 0 3px 0 rgba(29, 26, 31, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+html[data-look='stickers'] .sk-sticker-name {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+html[data-look='stickers'] .sk-num {
+  font-size: 50px;
+  font-weight: 900;
+  line-height: 1;
+  color: #b3aea4; /* decorative, hidden from assistive tech */
+}
+html[data-look='stickers'] .is-next .sk-num {
+  color: var(--yellow);
+  -webkit-text-stroke: 2px var(--ink);
+  paint-order: stroke fill;
+}
+html[data-look='stickers'] .sk-slot-name {
+  font-size: 16px;
+  font-weight: 800;
+}
+html[data-look='stickers'] .is-next .sk-slot-name {
+  font-size: 18px;
+  color: var(--ink);
+}
+html[data-look='stickers'] .sk-dots {
+  display: flex;
+  gap: 5px;
+}
+html[data-look='stickers'] .sk-dots span {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+}
+html[data-look='stickers'] .sk-dots span.on {
+  background: var(--ink);
+}
+html[data-look='stickers'] .sk-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  margin-top: auto;
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--yellow) !important;
+  font-size: 19px;
+  font-weight: 800;
+  text-align: center;
+}
+html[data-look='stickers'] .sk-cta:hover {
+  background: #36313a;
+}
+html[data-look='stickers'] .sk-settings {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font-weight: 700;
+  text-decoration: underline !important;
+}
+
+/* ---------- Station shell ---------- */
+html[data-look='stickers'] .sk-sband-in {
+  box-sizing: border-box;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 10px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+html[data-look='stickers'] .sk-back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 44px;
+  font-weight: 800;
+  font-size: 16px;
+  color: inherit !important;
+}
+html[data-look='stickers'] .sk-back:hover {
+  text-decoration: underline;
+}
+html[data-look='stickers'] .sk-sband-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+html[data-look='stickers'] .sk-mini {
+  flex: none;
+  box-sizing: border-box;
+  width: 96px;
+  height: 106px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+html[data-look='stickers'] .sk-mini.is-empty {
+  border: 4px dashed currentColor;
+}
+html[data-look='stickers'] .sk-mini.is-stuck {
+  border: 5px solid #ffffff;
+  box-shadow: 0 3px 0 rgba(29, 26, 31, 0.25);
+  background-color: var(--sk-band-bg);
+}
+html[data-look='stickers'] .sk-sband h1 {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+html[data-look='stickers'] .sk-meta {
+  margin: 6px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+html[data-look='stickers'] .sk-tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+html[data-look='stickers'] .sk-tasks li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+html[data-look='stickers'] .sk-tasks svg {
+  flex: none;
+}
+html[data-look='stickers'] .sk-station-body {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 20px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+html[data-look='stickers'] .sk-station-body > p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.5;
+}
+html[data-look='stickers'] .sk-station-body h2,
+html[data-look='stickers'] .sk-station-body h3 {
+  font-weight: 800;
+  color: var(--ink);
+}
+html[data-look='stickers'] .sk-station-body [role='img'],
+html[data-look='stickers'] .sk-station-body .recharts-wrapper {
+  max-width: 100%;
+}
+/* Lab cards: bold ink outline, big corners. */
+html[data-look='stickers'] .sk-station-body :is(.rounded-lg, .rounded-md, .rounded-xl, .border) {
+  border-color: var(--ink);
+  border-width: 3px;
+  border-radius: 18px;
+}
+html[data-look='stickers'] .sk-station-body :is(.bg-card, .bg-background, .bg-muted) {
+  background-color: #ffffff;
+}
+html[data-look='stickers'] .sk-station-body [role='slider'] {
+  background: var(--yellow);
+  border: 3px solid var(--ink);
+}
+html[data-look='stickers'] .sk-pager {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+html[data-look='stickers'] .sk-prev {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 6px 16px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  font-weight: 800;
+}
+html[data-look='stickers'] .sk-prev:hover {
+  background: var(--slot);
+  color: var(--ink); /* the red link colour is only ~4.2:1 on the slot grey */
+}
+html[data-look='stickers'] .sk-next {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--yellow) !important;
+  font-size: 19px;
+  font-weight: 800;
+}
+html[data-look='stickers'] .sk-next:hover {
+  background: #36313a;
+}
+
+/* ---------- Shared station markup (src/station) ---------- */
+html[data-look='stickers'] .station-challenge {
+  background: var(--ink);
+  color: #ffffff;
+  border-radius: 18px;
+  padding: 14px 16px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+html[data-look='stickers'] .station-challenge h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--yellow);
+}
+html[data-look='stickers'] .station-challenge p {
+  margin: 0;
+}
+html[data-look='stickers'] .station-challenge p:last-child {
+  margin-top: 6px;
+  color: var(--yellow);
+}
+
+html[data-look='stickers'] .station-quiz {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+html[data-look='stickers'] .station-quiz h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+}
+html[data-look='stickers'] .station-question {
+  min-width: 0;
+}
+html[data-look='stickers'] .station-question legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+html[data-look='stickers'] .station-question button {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  margin: 0 0 8px;
+  padding: 10px 14px;
+  border: 2.5px solid #bdb9b0;
+  border-radius: 14px;
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+html[data-look='stickers'] .station-question button:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+html[data-look='stickers'] .station-question button:disabled {
+  cursor: default;
+}
+/* Selected: yellow fill, ink border, heavier text and a leading mark, never colour alone. */
+html[data-look='stickers'] .station-question button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--yellow);
+  font-weight: 800;
+}
+html[data-look='stickers'] .station-question button[aria-pressed='true']::before {
+  content: '\2022\00a0';
+}
+/* Right answer (locked after a right pick): green fill with a tick. */
+html[data-look='stickers'] .station-question button[aria-pressed='true']:disabled {
+  border-color: var(--ink);
+  background: var(--good);
+  color: var(--ink);
+}
+html[data-look='stickers'] .station-question button[aria-pressed='true']:disabled::before {
+  content: '\2713\00a0';
+}
+/* Wrong pick (still open): red border and a cross. */
+html[data-look='stickers'] .station-question button[aria-pressed='true']:not(:disabled) {
+  border: 3px solid var(--red);
+  background: var(--bad-bg);
+  color: var(--ink);
+}
+html[data-look='stickers'] .station-question button[aria-pressed='true']:not(:disabled)::before {
+  content: '\2715\00a0';
+}
+html[data-look='stickers'] .station-question p[role='status'] {
+  margin: 4px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+html[data-look='stickers'] .station-question p[role='status']:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-look='stickers'] *,
+  html[data-look='stickers'] *::before,
+  html[data-look='stickers'] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
