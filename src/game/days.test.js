@@ -1,0 +1,121 @@
+import { describe, it, expect } from 'vitest'
+import { dayKey, addDays, daysBetween, settleDays, recordPlay } from './days.js'
+
+const base = { settledThrough: '2026-03-01', firstDay: '2026-01-01', lastPlayed: '2026-03-01', coveredThrough: '2026-03-01', streak: 5, freezes: 0 }
+
+describe('dayKey / addDays / daysBetween', () => {
+  it('formats the local date', () => {
+    expect(dayKey(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05')
+    expect(dayKey(new Date(2026, 11, 31, 0, 0))).toBe('2026-12-31')
+  })
+  it('crosses a month end and a year end', () => {
+    expect(addDays('2026-01-31', 1)).toBe('2026-02-01')
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+    expect(addDays('2027-01-01', -1)).toBe('2026-12-31')
+    expect(addDays('2028-02-28', 1)).toBe('2028-02-29')
+  })
+  it('counts days between keys', () => {
+    expect(daysBetween('2026-12-30', '2027-01-02')).toBe(3)
+    expect(daysBetween('2026-03-05', '2026-03-05')).toBe(0)
+    expect(daysBetween('2026-03-05', '2026-03-01')).toBe(-4)
+  })
+})
+
+describe('settleDays', () => {
+  it('charges 2% a day, day by day, and resets the streak', () => {
+    const r = settleDays(base, '2026-03-05', 100000, 10)
+    expect(r.entries).toEqual([
+      { id: 'run:2026-03-02', kind: 'run', amount: -2000, seq: 10 },
+      { id: 'run:2026-03-03', kind: 'run', amount: -1960, seq: 11 },
+      { id: 'run:2026-03-04', kind: 'run', amount: -1921, seq: 12 },
+    ])
+    expect(r.streak).toBe(0)
+    expect(r.settledThrough).toBe('2026-03-04')
+    expect(r.frozen).toEqual([])
+  })
+
+  it('uses a freeze on the first missed day and charges the next', () => {
+    const r = settleDays({ ...base, freezes: 1 }, '2026-03-04', 100000, 1)
+    expect(r.frozen).toEqual(['2026-03-02'])
+    expect(r.entries).toHaveLength(1)
+    expect(r.entries[0].id).toBe('run:2026-03-03')
+    expect(r.streak).toBe(0)
+  })
+
+  it('keeps the streak when a freeze covers the only missed day', () => {
+    const r = settleDays({ ...base, freezes: 1 }, '2026-03-03', 100000, 1)
+    expect(r.entries).toEqual([])
+    expect(r.frozen).toEqual(['2026-03-02'])
+    expect(r.coveredThrough).toBe('2026-03-02')
+    expect(r.streak).toBe(5)
+  })
+
+  it('a frozen day lets the next day of play make streak + 1', () => {
+    const r = settleDays({ ...base, freezes: 1 }, '2026-03-03', 100000, 1)
+    const p = recordPlay({ lastPlayed: base.lastPlayed, coveredThrough: r.coveredThrough, streak: r.streak }, '2026-03-03')
+    expect(p.streak).toBe(6)
+  })
+
+  it('needs no settling for a played day followed by today', () => {
+    const r = settleDays(base, '2026-03-02', 100000, 1)
+    expect(r.entries).toEqual([])
+    expect(r.frozen).toEqual([])
+    expect(r.streak).toBe(5)
+    const played = settleDays({ ...base, settledThrough: '2026-02-28' }, '2026-03-02', 100000, 1)
+    expect(played.entries).toEqual([])
+    expect(played.streak).toBe(5)
+  })
+
+  it('does nothing when today is before or on settledThrough (clock went back)', () => {
+    for (const today of ['2026-03-01', '2026-02-20']) {
+      const r = settleDays(base, today, 100000, 1)
+      expect(r).toEqual({ settledThrough: '2026-03-01', streak: 5, coveredThrough: '2026-03-01', frozen: [], entries: [] })
+    }
+  })
+
+  it('does nothing before the first day was played', () => {
+    const r = settleDays({ ...base, firstDay: null, settledThrough: null, lastPlayed: null, coveredThrough: null, streak: 0 }, '2026-03-09', 10000, 1)
+    expect(r.entries).toEqual([])
+    expect(r.settledThrough).toBe(null)
+  })
+
+  it('never charges days before firstDay', () => {
+    const r = settleDays({ ...base, settledThrough: '2026-02-20', firstDay: '2026-03-01', lastPlayed: '2026-03-01' }, '2026-03-03', 50000, 1)
+    expect(r.entries.map((e) => e.id)).toEqual(['run:2026-03-02'])
+  })
+
+  it('starts from firstDay when nothing has been settled', () => {
+    const r = settleDays({ ...base, settledThrough: null, firstDay: '2026-03-01', lastPlayed: '2026-03-01' }, '2026-03-03', 50000, 1)
+    expect(r.entries.map((e) => e.id)).toEqual(['run:2026-03-02'])
+  })
+
+  it('charges across a month and year end, and never twice', () => {
+    const d = { ...base, settledThrough: '2026-12-30', lastPlayed: '2026-12-30', coveredThrough: '2026-12-30' }
+    const r = settleDays(d, '2027-01-02', 1000, 1)
+    expect(r.entries.map((e) => e.id)).toEqual(['run:2026-12-31', 'run:2027-01-01'])
+    const again = settleDays({ ...d, settledThrough: r.settledThrough, streak: r.streak }, '2027-01-02', 1000, 3)
+    expect(again.entries).toEqual([])
+  })
+
+  it('stops charging at a fund of 0 without a negative amount', () => {
+    const r = settleDays(base, '2026-03-04', 0, 1)
+    expect(r.entries.every((e) => e.amount === 0)).toBe(true)
+  })
+})
+
+describe('recordPlay', () => {
+  it('extends the streak when yesterday was covered', () => {
+    expect(recordPlay({ lastPlayed: '2026-03-01', coveredThrough: '2026-03-01', streak: 3 }, '2026-03-02'))
+      .toEqual({ lastPlayed: '2026-03-02', coveredThrough: '2026-03-02', streak: 4 })
+  })
+  it('restarts at 1 after a gap', () => {
+    expect(recordPlay({ lastPlayed: '2026-03-01', coveredThrough: '2026-03-01', streak: 3 }, '2026-03-04').streak).toBe(1)
+  })
+  it('starts at 1 on the very first play', () => {
+    expect(recordPlay({ lastPlayed: null, coveredThrough: null, streak: 0 }, '2026-03-04').streak).toBe(1)
+  })
+  it('changes nothing on a second play the same day', () => {
+    const d = { lastPlayed: '2026-03-04', coveredThrough: '2026-03-04', streak: 2 }
+    expect(recordPlay(d, '2026-03-04')).toEqual(d)
+  })
+})
