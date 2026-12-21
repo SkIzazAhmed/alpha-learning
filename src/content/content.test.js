@@ -1,0 +1,272 @@
+import { createHash } from 'node:crypto'
+import { describe, it, expect } from 'vitest'
+import { validateLevel, validateBoss } from './validate.js'
+import { WORLDS, LEVELS, levelById, worldById, unlockWorlds } from './worlds/index.js'
+import { makeCall } from '../game/calls.js'
+
+const PERSONAL_ID_DIGESTS = [
+  '7ba8e58935e1b3b2abf0c11851b0f370213bd5a42a3bb797b3e720bd0c4c8ca9',
+  '20317056b5008db5e17ec7232941e21699ea829a62889e2e47e215fa3ff3a209',
+]
+const sha256 = (s) => createHash('sha256').update(s).digest('hex')
+// Every 8-character [A-Za-z0-9] window inside every alphanumeric run.
+function findBlocked(text, digests) {
+  const hits = []
+  for (const run of text.match(/[A-Za-z0-9]{8,}/g) ?? []) {
+    for (let i = 0; i + 8 <= run.length; i++) {
+      const token = run.slice(i, i + 8)
+      if (digests.includes(sha256(token))) hits.push(token)
+    }
+  }
+  return hits
+}
+
+// --- Fixtures -------------------------------------------------------------
+
+const words = (n) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ')
+
+function lesson(n) {
+  return {
+    id: `w9-ch9-l${n}`,
+    title: `Lesson ${n}`,
+    notes: ['One short idea.', 'Another short idea.'],
+    example: 'A small example.',
+    remember: 'One line to remember.',
+    activities: [{ type: 'mcq', q: 'Pick one.', options: ['a', 'b', 'c'], answer: 0, explain: 'Because a.' }],
+  }
+}
+
+function question(n) {
+  return {
+    id: `w9-ch9-q${String(n).padStart(2, '0')}`,
+    q: `Question ${n}?`,
+    options: ['right', 'wrong 1', 'wrong 2', 'wrong 3'],
+    answer: 0,
+    explain: 'Why it is right.',
+    lesson: `w9-ch9-l${(n % 3) + 1}`,
+  }
+}
+
+const callTemplate = {
+  id: 'w9-ch9-c1',
+  vars: { a: { min: 1, max: 5, step: 1 }, b: { min: 1, max: 5, step: 1 } },
+  facts: (v) => [{ k: 'A', v: `${v.a}` }, { k: 'B', v: `${v.b}` }],
+  setup: 'Two numbers.',
+  ask: 'Is A bigger?',
+  profit: (v) => v.a > v.b,
+  working: (v) => `${v.a} against ${v.b}.`,
+  margin: (v) => Math.abs(v.a - v.b) / 5,
+  h1: 'Lesson 1.',
+  h2: 'Compare them.',
+}
+
+function validLevel() {
+  const lessons = [lesson(1), lesson(2), lesson(3)]
+  lessons[1].activities.push({ type: 'order', prompt: 'Put in order.', steps: ['first', 'second', 'third'], explain: 'That order.' })
+  return {
+    id: 'w9-ch9',
+    world: 9,
+    chapter: 9,
+    title: 'Fixture',
+    book: { chapter: 9, page: 50 },
+    lessons,
+    bank: Array.from({ length: 15 }, (_, i) => question(i + 1)),
+    calls: [callTemplate],
+  }
+}
+
+// --- validateLevel --------------------------------------------------------
+
+describe('validateLevel', () => {
+  it('accepts a minimal valid level', () => {
+    expect(validateLevel(validLevel())).toEqual([])
+  })
+
+  it('rejects a bank of 14 questions', () => {
+    const level = validLevel()
+    level.bank.pop()
+    expect(validateLevel(level).join('\n')).toMatch(/bank/i)
+  })
+
+  it('rejects a question with two answers', () => {
+    const level = validLevel()
+    level.bank[3].answer = [0, 1]
+    expect(validateLevel(level).join('\n')).toMatch(/w9-ch9-q04/)
+  })
+
+  it('rejects a question whose two options are the same', () => {
+    const level = validLevel()
+    level.bank[2].options = ['right', 'right', 'wrong']
+    expect(validateLevel(level).join('\n')).toMatch(/w9-ch9-q03/)
+  })
+
+  it('rejects a lesson with 160 words of notes', () => {
+    const level = validLevel()
+    level.lessons[0].notes = [words(80), words(80)]
+    expect(validateLevel(level).join('\n')).toMatch(/w9-ch9-l1.*words/)
+  })
+
+  it('rejects a level with no puzzle', () => {
+    const level = validLevel()
+    level.lessons[1].activities.pop()
+    expect(validateLevel(level).join('\n')).toMatch(/puzzle/i)
+  })
+
+  it('rejects too few or too many lessons', () => {
+    const two = validLevel()
+    two.lessons = two.lessons.slice(0, 2)
+    expect(validateLevel(two).join('\n')).toMatch(/lessons/i)
+    const five = validLevel()
+    five.lessons.push(lesson(4), lesson(5))
+    expect(validateLevel(five).join('\n')).toMatch(/lessons/i)
+  })
+
+  it('rejects a question that names a lesson outside the level', () => {
+    const level = validLevel()
+    level.bank[0].lesson = 'w1-ch1-l1'
+    expect(validateLevel(level).join('\n')).toMatch(/w9-ch9-q01/)
+  })
+
+  it('rejects duplicate question ids, bad option counts and an empty explain', () => {
+    const level = validLevel()
+    level.bank[1].id = level.bank[0].id
+    level.bank[4].options = ['a', 'b']
+    level.bank[5].explain = ''
+    const errors = validateLevel(level).join('\n')
+    expect(errors).toMatch(/duplicate/i)
+    expect(errors).toMatch(/w9-ch9-q05/)
+    expect(errors).toMatch(/w9-ch9-q06/)
+  })
+
+  it('rejects a lesson without example, remember or activities', () => {
+    const level = validLevel()
+    level.lessons[2].example = ''
+    level.lessons[2].remember = ' '
+    level.lessons[0].activities = []
+    const errors = validateLevel(level).join('\n')
+    expect(errors).toMatch(/w9-ch9-l3.*example/)
+    expect(errors).toMatch(/w9-ch9-l3.*remember/)
+    expect(errors).toMatch(/w9-ch9-l1.*activit/)
+  })
+
+  it('rejects an unknown simulator', () => {
+    const level = validLevel()
+    level.lessons[0].activities.push({ type: 'sim', lab: 'nope', task: 'Do it' })
+    expect(validateLevel(level).join('\n')).toMatch(/nope/)
+  })
+
+  it('rejects no call template, three templates, or a template missing hints', () => {
+    const none = validLevel()
+    none.calls = []
+    expect(validateLevel(none).join('\n')).toMatch(/call/i)
+    const three = validLevel()
+    three.calls = [callTemplate, { ...callTemplate, id: 'c2' }, { ...callTemplate, id: 'c3' }]
+    expect(validateLevel(three).join('\n')).toMatch(/call/i)
+    const noHint = validLevel()
+    noHint.calls = [{ ...callTemplate, h2: '' }]
+    expect(validateLevel(noHint).join('\n')).toMatch(/h2/)
+  })
+
+  it('rejects a template that cannot make a call or gives no definite answer', () => {
+    const throws = validLevel()
+    throws.calls = [{ ...callTemplate, id: 'never-far', margin: () => 0 }]
+    expect(validateLevel(throws).join('\n')).toMatch(/never-far/)
+    const vague = validLevel()
+    vague.calls = [{ ...callTemplate, id: 'vague', profit: () => 'maybe' }]
+    expect(validateLevel(vague).join('\n')).toMatch(/vague/)
+  })
+})
+
+// --- validateBoss ---------------------------------------------------------
+
+describe('validateBoss', () => {
+  const levels = [validLevel()]
+  const boss = () => ({ world: 9, bank: Array.from({ length: 30 }, (_, i) => question(i + 1)) })
+
+  it('accepts 30 good questions naming lessons in the world', () => {
+    expect(validateBoss(boss(), levels)).toEqual([])
+  })
+
+  it('rejects 29 questions', () => {
+    const b = boss()
+    b.bank.pop()
+    expect(validateBoss(b, levels).join('\n')).toMatch(/bank/i)
+  })
+
+  it('rejects a lesson from another world and a bad question', () => {
+    const b = boss()
+    b.bank[0].lesson = 'w1-ch1-l1'
+    b.bank[1].answer = 7
+    const errors = validateBoss(b, levels).join('\n')
+    expect(errors).toMatch(/w9-ch9-q01/)
+    expect(errors).toMatch(/w9-ch9-q02/)
+  })
+})
+
+// --- Real content ---------------------------------------------------------
+
+describe('worlds', () => {
+  it('lists the five worlds with their chapters', () => {
+    expect(WORLDS.map((w) => [w.id, w.name, w.available])).toEqual([
+      [1, 'Getting started', true],
+      [2, 'Design and evaluation', false],
+      [3, 'Extended topics', false],
+      [4, 'Today on BRAIN', false],
+      [5, 'A final word', false],
+    ])
+    expect(WORLDS.flatMap((w) => w.chapters)).toEqual(Array.from({ length: 34 }, (_, i) => i + 1))
+  })
+
+  it('looks worlds and levels up by id', () => {
+    expect(worldById(1).name).toBe('Getting started')
+    expect(worldById(6)).toBeUndefined()
+    expect(levelById('w1-ch1').chapter).toBe(1)
+    expect(levelById('nope')).toBeUndefined()
+  })
+
+  it('has only available levels, with ids that match world and chapter', () => {
+    for (const level of LEVELS) {
+      expect(worldById(level.world).available).toBe(true)
+      expect(worldById(level.world).chapters).toContain(level.chapter)
+      expect(level.id).toBe(`w${level.world}-ch${level.chapter}`)
+      expect(level.book.chapter).toBe(level.chapter)
+      level.lessons.forEach((l, i) => expect(l.id).toBe(`${level.id}-l${i + 1}`))
+      for (const q of level.bank) expect(q.id.startsWith(`${level.id}-q`)).toBe(true)
+    }
+  })
+
+  it('cites Chapter 1 at printed page 3', () => {
+    expect(levelById('w1-ch1').book).toEqual({ chapter: 1, page: 3 })
+  })
+
+  it('gives unlock rules worlds in their shape', () => {
+    const shape = unlockWorlds()
+    expect(shape.map((w) => w.id)).toEqual([1, 2, 3, 4, 5])
+    expect(shape.slice(1).every((w) => w.levels.length === 0)).toBe(true)
+    expect(shape[0].levels[0]).toEqual({
+      id: 'w1-ch1',
+      lessons: levelById('w1-ch1').lessons.map((l) => ({ id: l.id })),
+    })
+  })
+})
+
+describe('content', () => {
+  it.each(LEVELS.map((l) => [l.id, l]))('%s passes the validator', (_, level) => {
+    expect(validateLevel(level)).toEqual([])
+  })
+
+  it('contains no personal alpha IDs', () => {
+    // The IDs are stored only as SHA-256 digests so the repo never holds them.
+    // Function bodies (call templates) are included as source text, plus sample calls.
+    const asText = (_, v) => (typeof v === 'function' ? v.toString() : v)
+    const samples = LEVELS.flatMap((l) => l.calls.map((t) => makeCall(t, 0)))
+    const text = JSON.stringify({ WORLDS, LEVELS, samples }, asText)
+    expect(findBlocked(text, PERSONAL_ID_DIGESTS)).toEqual([])
+  })
+
+  it('the ID guard finds a blocked 8-character token', () => {
+    const digest = sha256('abcd1234')
+    expect(findBlocked('see xabcd1234y here', [digest])).toEqual(['abcd1234'])
+    expect(findBlocked('see abcd123 here', [digest])).toEqual([])
+  })
+})
