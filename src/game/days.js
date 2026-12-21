@@ -55,7 +55,7 @@ export function settleDays(days, today, fundBefore, seqStart) {
 // First play of a day extends the streak when yesterday was played or frozen; else it restarts at 1.
 export function recordPlay(days, today) {
   const { lastPlayed, coveredThrough, streak } = days
-  if (lastPlayed === today) return { lastPlayed, coveredThrough, streak }
+  if (lastPlayed && today <= lastPlayed) return { lastPlayed, coveredThrough, streak }
   const next = coveredThrough === addDays(today, -1) ? streak + 1 : 1
   return { lastPlayed: today, coveredThrough: today, streak: next }
 }

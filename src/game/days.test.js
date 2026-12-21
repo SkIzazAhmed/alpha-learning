@@ -99,6 +99,7 @@ describe('settleDays', () => {
 
   it('stops charging at a fund of 0 without a negative amount', () => {
     const r = settleDays(base, '2026-03-04', 0, 1)
+    expect(r.entries).toHaveLength(2)
     expect(r.entries.every((e) => e.amount === 0)).toBe(true)
   })
 })
@@ -113,6 +114,10 @@ describe('recordPlay', () => {
   })
   it('starts at 1 on the very first play', () => {
     expect(recordPlay({ lastPlayed: null, coveredThrough: null, streak: 0 }, '2026-03-04').streak).toBe(1)
+  })
+  it('changes nothing when the clock has moved back before lastPlayed', () => {
+    const d = { lastPlayed: '2026-03-04', coveredThrough: '2026-03-04', streak: 4 }
+    expect(recordPlay(d, '2026-03-02')).toEqual(d)
   })
   it('changes nothing on a second play the same day', () => {
     const d = { lastPlayed: '2026-03-04', coveredThrough: '2026-03-04', streak: 2 }
