@@ -35,7 +35,17 @@ describe('payout', () => {
 
   it('rounds to whole dollars', () => {
     expect(payout('callRight', 1, { hints: 1 })).toBe(3000)
-    expect(Number.isInteger(payout('callRight', 3, { hints: 1 }))).toBe(true)
+    // Today's pay table never makes a fraction, so tune one entry the way a future release might.
+    const saved = PAY.callRight
+    PAY.callRight = 4001
+    try {
+      expect(payout('callRight', 1, { hints: 1 })).toBe(3001) // 3000.75 rounds up
+      expect(payout('callRight', 1, { hints: 2 })).toBe(2001) // 2000.5 rounds up
+      PAY.callRight = 4003
+      expect(payout('callRight', 1, { hints: 1 })).toBe(3002) // 3002.25 rounds down
+    } finally {
+      PAY.callRight = saved
+    }
   })
 
   it('rejects an unknown kind', () => {

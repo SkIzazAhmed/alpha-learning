@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { dayKey, addDays, daysBetween, settleDays, recordPlay, MAX_SETTLE_DAYS } from './days.js'
+import { MAX_FREEZES } from './money.js'
 
 const base = { settledThrough: '2026-03-01', firstDay: '2026-01-01', lastPlayed: '2026-03-01', coveredThrough: '2026-03-01', streak: 5, freezes: 0 }
 
@@ -63,6 +64,13 @@ describe('settleDays', () => {
     expect(r.entries).toHaveLength(1)
     expect(r.entries[0].id).toBe('run:2026-03-03')
     expect(r.streak).toBe(0)
+  })
+
+  it('uses at most MAX_FREEZES freezes, even when more are held', () => {
+    expect(MAX_FREEZES).toBe(2)
+    const r = settleDays({ ...base, freezes: 5 }, '2026-03-06', 100000, 0)
+    expect(r.frozen).toEqual(['2026-03-02', '2026-03-03'])
+    expect(r.entries.map((e) => e.id)).toEqual(['run:2026-03-04', 'run:2026-03-05'])
   })
 
   it('keeps the streak when a freeze covers the only missed day', () => {

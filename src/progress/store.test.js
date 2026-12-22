@@ -237,14 +237,25 @@ describe('days and running costs', () => {
     c.days(4)
     s.settle()
     const after = s.get().ledger.length
+    const days = {
+      firstDay: '2026-12-01',
+      lastPlayed: '2026-12-01',
+      settledThrough: '2026-12-04',
+      coveredThrough: '2026-12-01',
+      streak: 0,
+      played: { '2026-12-01': { lessons: ['w1-ch1-l2'] } },
+    }
+    expect(s.get().days).toEqual(days)
     c.days(-3)
     s.settle()
     expect(s.get().ledger.length).toBe(after)
+    expect(s.get().days).toEqual(days)
     c.days(3)
     s.settle()
     s.settle()
     expect(s.get().ledger.length).toBe(after)
     expect(new Set(ids(s.get())).size).toBe(after)
+    expect(s.get().days).toEqual(days)
   })
 
   it('settles before recording a play, so the day played last is not skipped wrongly', () => {
@@ -366,6 +377,23 @@ describe('trade calls', () => {
     c.add(31000)
     expect(s.answerCall(L1, 2, call.profit)).toMatchObject({ right: true, final: true, amount: 3000, hints: 1 })
     expect(ids(s.get())).toContain('call:w1-ch1:2')
+  })
+
+  it('a right call answered at 60 s or later pays half (×0.5), and just before 60 s pays ×0.75', () => {
+    const c = clock()
+    const s = createStore(memoryStorage(), { now: c.now })
+    openCalls(s)
+    const right = (n) => makeCall(levelById(L1).calls[n - 1], s.viewCall(L1, n).seed).profit
+    const profit1 = right(1)
+    const profit2 = right(2)
+    c.add(59999)
+    expect(s.answerCall(L1, 1, profit1)).toMatchObject({ right: true, final: true, amount: 3000, hints: 1 })
+    c.add(1)
+    expect(s.answerCall(L1, 2, profit2)).toMatchObject({ right: true, final: true, amount: 2000, hints: 2 })
+    expect(s.get().ledger.filter((e) => e.id.startsWith('call:')).map((e) => [e.id, e.amount])).toEqual([
+      ['call:w1-ch1:1', 3000],
+      ['call:w1-ch1:2', 2000],
+    ])
   })
 
   it('practice answers use the seed given', () => {
@@ -606,6 +634,19 @@ describe('two tabs', () => {
     a.completeLesson('w1-ch1-l2')
     b.completeLesson('w1-ch1-l2')
     expect(ids(createStore(storage).get())).toEqual(['lesson:w1-ch1-l2'])
+  })
+
+  it('each step re-reads storage first, so a stale tab keeps what the other tab saved', () => {
+    const { now } = clock()
+    const storage = memoryStorage()
+    const a = createStore(storage, { now })
+    const b = createStore(storage, { now }) // opened before a saves anything, and never told about it
+    a.completeLesson('w1-ch1-l2')
+    b.completeLesson('w1-ch1-l3')
+    const saved = createStore(storage, { now }).get()
+    expect(ids(saved).filter((id) => id.startsWith('lesson:')).sort()).toEqual(['lesson:w1-ch1-l2', 'lesson:w1-ch1-l3'])
+    expect(saved.lessons).toEqual({ 'w1-ch1-l2': true, 'w1-ch1-l3': true })
+    expect(saved.days.played).toEqual({ '2026-12-01': { lessons: ['w1-ch1-l2', 'w1-ch1-l3'] } })
   })
 
   it('a second tab keeps the first tab’s call seed and does not charge a retake twice', () => {
