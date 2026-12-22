@@ -224,6 +224,35 @@ describe('TestPlayer', () => {
     click(k === a.draw.length - 1 ? 'See my score' : 'Next question')
   }
 
+  it('a shown question taken out of the bank does not trap the player: new questions are drawn free', () => {
+    const ui = <TestPlayer kind="level" id={L1} />
+    const storage = prepared()
+    const { rerender } = renderIn(ui, storage)
+    const a = attemptOf()
+    const i = bank.findIndex((q) => q.id === a.draw[0].id)
+    const [removed] = bank.splice(i, 1)
+    try {
+      rerender(
+        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <StoreProvider storage={storage} now={now}>
+            <Probe />
+            <TestPlayer kind="level" id={L1} />
+          </StoreProvider>
+        </MemoryRouter>,
+      )
+      expect(screen.getByRole('heading', { level: 1, name: 'This question was taken out of the test' })).toBeInTheDocument()
+      const before = fund(api.state)
+      click('Draw new questions')
+      const b = attemptOf()
+      expect(b.draw.some((d) => d.id === removed.id)).toBe(false)
+      expect(screen.getByText('Question 1 of 5')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: questionOf(b.draw[0].id).q })).toBeInTheDocument()
+      expect(fund(api.state)).toBe(before)
+    } finally {
+      bank.splice(i, 0, removed)
+    }
+  })
+
   it('shows the options in draw order, passes with 4 right and pays $6,000 once', () => {
     renderIn(<TestPlayer kind="level" id={L1} />, prepared())
     const a = attemptOf()

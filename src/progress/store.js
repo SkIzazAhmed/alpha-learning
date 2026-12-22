@@ -106,6 +106,39 @@ const withAttempt = (state, info, attempt) => {
   return withRecord(state, info, { ...record, attempts: { ...record.attempts, [attempt.n]: attempt } })
 }
 
+// An unfinished attempt is void when its draw names a question the bank no longer has,
+// or an option order that no longer fits its question (content changed in a new release).
+function attemptFits(bank, attempt) {
+  return attempt.draw.every((d) => {
+    const q = bank.find((x) => x.id === d.id)
+    if (!q) return false
+    const n = q.options.length
+    return d.order.length === n && new Set(d.order).size === n && d.order.every((i) => Number.isInteger(i) && i >= 0 && i < n)
+  })
+}
+
+function dropStaleIn(records, bankOf) {
+  let out = records
+  for (const [key, record] of Object.entries(records)) {
+    const bank = bankOf(key)
+    if (!bank) continue
+    const stale = Object.keys(record.attempts).filter((n) => !record.attempts[n].finished && !attemptFits(bank, record.attempts[n]))
+    if (!stale.length) continue
+    const attempts = { ...record.attempts }
+    for (const n of stale) delete attempts[n]
+    out = { ...out, [key]: { ...record, attempts } }
+  }
+  return out
+}
+
+// Drops void unfinished attempts so the player draws fresh questions (free: the fee for that
+// attempt number, if any, was already charged). Returns the same state when nothing is void.
+function dropStaleAttempts(state) {
+  const tests = dropStaleIn(state.tests, (key) => levelById(key)?.bank)
+  const bosses = dropStaleIn(state.bosses, (key) => bossByWorld(Number(key))?.bank)
+  return tests === state.tests && bosses === state.bosses ? state : { ...state, tests, bosses }
+}
+
 // ---- the store ----
 
 export function createStore(storage = defaultStorage(), { now = () => Date.now() } = {}) {
@@ -119,7 +152,9 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
     } catch {
       return undefined
     }
-    return raw == null ? null : parseSaved(raw)
+    if (raw == null) return null
+    const saved = parseSaved(raw)
+    return saved && dropStaleAttempts(saved)
   }
 
   let state = read() || defaultState()
@@ -140,7 +175,7 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
   // step returns [nextState, result]; returning the state it was given changes nothing.
   function run(step) {
     const disk = read()
-    const base = disk ? merge(disk, state) : state
+    const base = dropStaleAttempts(disk ? merge(disk, state) : state)
     const [next, result] = step(base)
     if (next !== base) write(next)
     return result

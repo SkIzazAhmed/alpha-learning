@@ -351,6 +351,69 @@ describe('trade calls', () => {
 })
 
 describe('level tests and boss', () => {
+  // A saved unfinished attempt whose draw names a question the bank no longer has.
+  function staleAttemptStorage({ n = 1, ledger = [] } = {}) {
+    const storage = memoryStorage()
+    const s = createStore(storage)
+    finishLessons(s, L1)
+    const bank = levelById(L1).bank
+    const saved = s.get()
+    const draw = bank.slice(0, 4).map((q) => ({ id: q.id, order: q.options.map((_, i) => i) }))
+    draw.push({ id: 'w1-ch1-q99', order: [0, 1, 2] })
+    const attempts = {}
+    for (let k = 1; k < n; k++) attempts[k] = { n: k, seed: `old${k}`, createdAt: k, draw: draw.slice(0, 4).concat([{ id: bank[4 + k].id, order: [0, 1] }]), answers: {}, startedAt: {}, finished: { score: 0, passed: false, at: k } }
+    attempts[n] = { n, seed: 'stale', createdAt: 100, draw, answers: { [bank[0].id]: bank[0].answer }, startedAt: {} }
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, ledger: [...saved.ledger, ...ledger], tests: { [L1]: { attempts, passed: false, best: 0 } } }))
+    return storage
+  }
+
+  it('on load, drops an unfinished attempt that names a question no longer in the bank, and draws a fresh one free', () => {
+    const s = createStore(staleAttemptStorage())
+    expect(s.get().tests[L1].attempts[1]).toBeUndefined()
+    const before = fund(s.get())
+    const a = s.startTest('level', L1)
+    expect(a.n).toBe(1)
+    const bankIds = new Set(levelById(L1).bank.map((q) => q.id))
+    expect(a.draw.every((d) => bankIds.has(d.id))).toBe(true)
+    expect(fund(s.get())).toBe(before)
+    expect(passTest(s, L1)).toMatchObject({ passed: true })
+  })
+
+  it('drops an unfinished attempt whose saved option order no longer fits its question', () => {
+    const storage = memoryStorage()
+    const s0 = createStore(storage)
+    finishLessons(s0, L1)
+    const q = levelById(L1).bank[0]
+    const draw = [{ id: q.id, order: [...q.options.map((_, i) => i), q.options.length] }]
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...s0.get(), tests: { [L1]: { attempts: { 1: { n: 1, seed: 'x', createdAt: 1, draw, answers: {}, startedAt: {} } }, passed: false, best: 0 } } }))
+    expect(createStore(storage).get().tests[L1].attempts[1]).toBeUndefined()
+  })
+
+  it('a dropped retake is not charged twice when it is drawn again', () => {
+    const storage = staleAttemptStorage({ n: 2, ledger: [{ id: `retake:${L1}:2`, kind: 'retake', amount: -1000, seq: 99 }] })
+    const s = createStore(storage)
+    const before = fund(s.get())
+    expect(s.startTest('level', L1).n).toBe(2)
+    expect(fund(s.get())).toBe(before)
+    expect(ids(s.get()).filter((id) => id.startsWith('retake:'))).toEqual([`retake:${L1}:2`])
+  })
+
+  it('a question removed while the page is open voids the attempt at the next action', () => {
+    const s = createStore(memoryStorage())
+    finishLessons(s, L1)
+    const a = s.startTest('level', L1)
+    const bank = levelById(L1).bank
+    const i = bank.findIndex((q) => q.id === a.draw[0].id)
+    const [removed] = bank.splice(i, 1)
+    try {
+      const b = s.startTest('level', L1)
+      expect(b.draw.some((d) => d.id === removed.id)).toBe(false)
+      expect(b.n).toBe(1)
+    } finally {
+      bank.splice(i, 0, removed)
+    }
+  })
+
   it('a locked test cannot start', () => {
     const s = createStore(memoryStorage())
     expect(s.startTest('level', L1)).toBe(null)

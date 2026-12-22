@@ -194,6 +194,7 @@ function nudgeText({ lesson, level, number }, kind) {
 }
 
 function Asking({ kind, id, info, attempt, onFinish, announce, headingRef }) {
+  const { store } = useStore()
   const firstOpen = attempt.draw.findIndex((d) => attempt.answers[d.id] === undefined)
   const [k, setK] = useState(firstOpen < 0 ? attempt.draw.length - 1 : firstOpen)
   const question = info.bank.find((q) => q.id === attempt.draw[k].id)
@@ -213,6 +214,14 @@ function Asking({ kind, id, info, attempt, onFinish, announce, headingRef }) {
   return (
     <>
       <Pips draw={attempt.draw} answers={attempt.answers} bank={info.bank} />
+      {!question && (
+        // The store voids such an attempt on its next action, so this draws fresh questions, free.
+        <div className="flex flex-col gap-3">
+          <h1 ref={headingRef} tabIndex={-1} className="text-xl font-extrabold leading-snug">This question was taken out of the test</h1>
+          <p className="text-base">The questions changed since you started. Draw new questions to carry on: it costs nothing.</p>
+          <Button size="lg" onClick={() => store.startTest(kind, id)}>Draw new questions</Button>
+        </div>
+      )}
       {question && (
         <Question
           key={question.id}
@@ -339,7 +348,7 @@ function Test({ kind, id, info, closeTo }) {
   else if (unfinished) {
     body = (
       <Asking
-        key={attempt.n}
+        key={`${attempt.n}:${attempt.seed}`}
         kind={kind}
         id={id}
         info={info}
