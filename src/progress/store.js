@@ -2,7 +2,7 @@
 // player step into state changes and ledger entries, using the rules in src/game/.
 import { addOnce, fundOf, has } from '@/game/ledger.js'
 import { payout, PRICES, MAX_FREEZES } from '@/game/money.js'
-import { dayKey, settleDays, recordPlay } from '@/game/days.js'
+import { dayKey, settleDays, recordPlay, rewindDays } from '@/game/days.js'
 import { drawQuestions, seedOf } from '@/game/draw.js'
 import { scoreAttempt, passed, hintsAt, PASS } from '@/game/tests.js'
 import { makeCall } from '@/game/calls.js'
@@ -50,7 +50,8 @@ const pay = (state, id, kind, amount) => ({ ...state, ledger: addOnce(state.ledg
 // Charges or freezes the missed days before today and leaves a notice saying so.
 function settleState(state, today) {
   const { days, ledger } = state
-  const r = settleDays({ ...days, freezes: inventory(state).freezes }, today, fundOf(ledger), nextSeq(ledger))
+  const ids = new Set(ledger.map((entry) => entry.id))
+  const r = settleDays({ ...days, freezes: inventory(state).freezes }, today, fundOf(ledger), nextSeq(ledger), ids)
   if (r.settledThrough === days.settledThrough) return state
   let next = ledger
   for (const entry of r.entries) next = addOnce(next, entry)
@@ -68,10 +69,12 @@ function settleState(state, today) {
   return { ...state, ledger: next, notices, days: { ...days, settledThrough, streak, coveredThrough } }
 }
 
-// Settles first (settleDays only skips the last day played), then marks today played.
+// Undoes dates left by a clock that was ahead, settles (settleDays only skips the last day
+// played), then marks today played.
 function playToday(state, today, lessonId) {
-  const settled = settleState(state, today)
-  const days = { ...settled.days, ...recordPlay(settled.days, today), firstDay: settled.days.firstDay ?? today }
+  const settled = settleState({ ...state, days: rewindDays(state.days, today) }, today)
+  const played = recordPlay(settled.days, today)
+  const days = { ...settled.days, ...played, playStreak: played.streak, firstDay: settled.days.firstDay ?? today }
   const done = days.played[today]?.lessons ?? []
   if (lessonId && !done.includes(lessonId)) days.played = { ...days.played, [today]: { lessons: [...done, lessonId] } }
   return { ...settled, days }

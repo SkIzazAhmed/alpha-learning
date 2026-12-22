@@ -243,6 +243,7 @@ describe('days and running costs', () => {
       settledThrough: '2026-12-04',
       coveredThrough: '2026-12-01',
       streak: 0,
+      playStreak: 1,
       played: { '2026-12-01': { lessons: ['w1-ch1-l2'] } },
     }
     expect(s.get().days).toEqual(days)
@@ -256,6 +257,97 @@ describe('days and running costs', () => {
     expect(s.get().ledger.length).toBe(after)
     expect(new Set(ids(s.get())).size).toBe(after)
     expect(s.get().days).toEqual(days)
+  })
+
+  // A game with lessons played on Dec 1, 2 and 3, on clock c.
+  function threeDayStreak(c, storage = memoryStorage()) {
+    const s = createStore(storage, { now: c.now })
+    for (const [i, lesson] of ['w1-ch1-l1', 'w1-ch1-l2', 'w1-ch1-l3'].entries()) {
+      if (i) c.days(1)
+      s.completeLesson(lesson)
+    }
+    return s
+  }
+  const runIds = (s) => ids(s.get()).filter((id) => id.startsWith('run:'))
+
+  it('a clock set ahead for one visit keeps the streak and charges nothing more', () => {
+    const c = clock()
+    const s = threeDayStreak(c)
+    c.days(20)
+    s.settle()
+    const charged = runIds(s)
+    expect(charged).toHaveLength(19)
+    c.days(-20) // fixed: Dec 3 again
+    s.completeLesson('w1-ch1-l1')
+    expect(s.get().days).toMatchObject({ lastPlayed: '2026-12-03', coveredThrough: '2026-12-03', settledThrough: '2026-12-02', streak: 3 })
+    c.days(1)
+    s.settle()
+    s.completeLesson('w1-ch1-l2')
+    expect(s.get().days).toMatchObject({ lastPlayed: '2026-12-04', streak: 4 })
+    expect(runIds(s)).toEqual(charged)
+  })
+
+  it('a play on a clock set ahead is re-anchored, and days charged then are never charged again', () => {
+    const c = clock()
+    const s = threeDayStreak(c)
+    c.days(20)
+    s.completeLesson('w1-ch1-l1') // played on the wrong date, Dec 23
+    const charged = runIds(s)
+    c.days(-19) // fixed: Dec 4
+    s.completeLesson('w1-ch1-l2')
+    expect(s.get().days).toMatchObject({ lastPlayed: '2026-12-04', coveredThrough: '2026-12-04', settledThrough: '2026-12-03', streak: 1 })
+    c.days(1)
+    s.completeLesson('w1-ch1-l3')
+    expect(s.get().days.streak).toBe(2)
+    expect(runIds(s)).toEqual(charged)
+    const fundBefore = fund(s.get())
+    c.days(22) // Dec 27: Dec 6 to 22 were charged already, only Dec 24 to 26 are new
+    s.settle()
+    expect(runIds(s).slice(charged.length)).toEqual(['run:2026-12-23', 'run:2026-12-24', 'run:2026-12-25', 'run:2026-12-26'])
+    expect(new Set(runIds(s)).size).toBe(runIds(s).length)
+    expect(s.get().days).toMatchObject({ streak: 0, settledThrough: '2026-12-26' })
+    expect(s.get().notices.at(-1).text).toContain(`${runIds(s).length - charged.length} days missed`)
+    expect(fund(s.get())).toBeLessThan(fundBefore)
+  })
+
+  it('days really missed around a wrong clock still end the streak, without a second charge', () => {
+    const c = clock()
+    const s = threeDayStreak(c)
+    c.days(20)
+    s.settle()
+    const charged = runIds(s)
+    const fundBefore = fund(s.get())
+    c.days(-17) // Dec 6: Dec 4 and 5 were missed, and are charged already
+    s.completeLesson('w1-ch1-l1')
+    expect(s.get().days).toMatchObject({ lastPlayed: '2026-12-06', streak: 1 })
+    expect(runIds(s)).toEqual(charged)
+    expect(fund(s.get())).toBe(fundBefore)
+  })
+
+  it('a first ever play on a clock set ahead does not leave the first day in the future', () => {
+    const c = clock()
+    const s = createStore(memoryStorage(), { now: c.now })
+    c.days(20)
+    s.completeLesson('w1-ch1-l1')
+    c.days(-20)
+    s.completeLesson('w1-ch1-l2')
+    expect(s.get().days).toMatchObject({ firstDay: '2026-12-01', lastPlayed: '2026-12-01', streak: 1 })
+    c.days(3)
+    s.settle()
+    expect(runIds(s)).toEqual(['run:2026-12-02', 'run:2026-12-03'])
+  })
+
+  it('a tab still holding the wrong dates does not lose the streak', () => {
+    const c = clock()
+    const storage = memoryStorage()
+    const a = threeDayStreak(c, storage)
+    c.days(20)
+    const b = createStore(storage, { now: c.now })
+    b.settle()
+    c.days(-20)
+    a.completeLesson('w1-ch1-l1')
+    b.completeLesson('w1-ch1-l2')
+    expect(b.get().days).toMatchObject({ lastPlayed: '2026-12-03', streak: 3 })
   })
 
   it('a reset in a stale tab keeps a look bought in another tab', () => {

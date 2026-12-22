@@ -97,6 +97,20 @@ describe('settleDays', () => {
     expect(played.streak).toBe(5)
   })
 
+  it('leaves alone a day already charged, and ends the streak', () => {
+    const r = settleDays({ ...base, freezes: 1 }, '2026-03-04', 100000, 0, new Set(['run:2026-03-02']))
+    expect(r.frozen).toEqual(['2026-03-03'])
+    expect(r.entries).toEqual([])
+    expect(r.streak).toBe(0)
+  })
+
+  it('counts a day already frozen as covered without using another freeze', () => {
+    const r = settleDays({ ...base, freezes: 1 }, '2026-03-04', 100000, 0, new Set(['use:freeze:2026-03-02']))
+    expect(r.frozen).toEqual(['2026-03-03'])
+    expect(r.entries).toEqual([])
+    expect(r).toMatchObject({ streak: 5, coveredThrough: '2026-03-03' })
+  })
+
   it('does nothing when today is before or on settledThrough (clock went back)', () => {
     for (const today of ['2026-03-01', '2026-02-20']) {
       const r = settleDays(base, today, 100000, 1)

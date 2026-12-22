@@ -41,6 +41,7 @@ const isEntry = (e) => isObject(e) && typeof e.id === 'string' && Number.isFinit
 
 const isInt = (v) => Number.isInteger(v)
 const isNum = (v) => Number.isFinite(v)
+const isCount = (v) => isInt(v) && v >= 0
 // The entries of an object whose values pass keep (mapped by fix, which may return undefined to drop).
 function cleanMap(v, fix) {
   const out = {}
@@ -138,7 +139,9 @@ export function parseSaved(raw) {
       lastPlayed: dayOrNull(days.lastPlayed),
       settledThrough: dayOrNull(days.settledThrough),
       coveredThrough: dayOrNull(days.coveredThrough),
-      streak: Number.isInteger(days.streak) && days.streak >= 0 ? days.streak : 0,
+      streak: isCount(days.streak) ? days.streak : 0,
+      // The streak as of lastPlayed; absent until the first play.
+      ...(isCount(days.playStreak) && { playStreak: days.playStreak }),
       played: cleanPlayed(days.played),
     },
     resetAt: Number.isFinite(data.resetAt) && data.resetAt > 0 ? data.resetAt : 0,
@@ -185,7 +188,15 @@ function mergeDays(a, b) {
   // The side that covered the later day knows the streak; on a tie, a reset (lower) wins.
   const streak =
     a.coveredThrough === b.coveredThrough ? Math.min(a.streak, b.streak) : later(a.coveredThrough, b.coveredThrough) === a.coveredThrough ? a.streak : b.streak
+  // The side that played the later day knows the streak as of it.
+  const playStreak =
+    a.lastPlayed === b.lastPlayed
+      ? earlier(a.playStreak, b.playStreak)
+      : later(a.lastPlayed, b.lastPlayed) === a.lastPlayed
+        ? a.playStreak
+        : b.playStreak
   return {
+    ...(playStreak !== undefined && { playStreak }),
     firstDay: earlier(a.firstDay, b.firstDay),
     lastPlayed: later(a.lastPlayed, b.lastPlayed),
     settledThrough: later(a.settledThrough, b.settledThrough),
