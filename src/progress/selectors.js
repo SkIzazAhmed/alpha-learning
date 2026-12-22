@@ -1,8 +1,9 @@
 // Read-only views of the saved state. Inventory is derived from the ledger, never stored.
-import { fundOf } from '@/game/ledger.js'
+import { fundOf, has } from '@/game/ledger.js'
+import { payout } from '@/game/money.js'
 import { canEarn, levelPartsOpen } from '@/game/unlock.js'
 import { dayKey } from '@/game/days.js'
-import { levelById, unlockWorlds } from '@/content/worlds/index.js'
+import { LEVELS, levelById, unlockWorlds } from '@/content/worlds/index.js'
 
 export const DAILY_GOAL = 2
 const WORLDS = unlockWorlds()
@@ -30,12 +31,32 @@ export function inventory(state) {
   }
 }
 
+const LESSON_LEVEL = new Map(LEVELS.flatMap((level) => level.lessons.map((lesson) => [lesson.id, { lesson, level }])))
+const PUZZLES = new Set(['order', 'match'])
+
+// What finishing a lesson pays while its level can earn: the lesson, plus its puzzle if it has one.
+export function lessonReward(lessonId) {
+  const found = LESSON_LEVEL.get(lessonId)
+  if (!found) return 0
+  const { lesson, level } = found
+  const puzzle = lesson.activities.some((a) => PUZZLES.has(a.type)) ? payout('puzzle', level.world) : 0
+  return payout('lesson', level.world) + puzzle
+}
+
+// Lessons done while their level could not earn yet: once it can, replaying each pays once.
+export function unpaidLessons(state, levelId) {
+  const level = levelById(levelId)
+  if (!level || !canEarn(view(state), levelId)) return []
+  return level.lessons.filter((l) => state.lessons[l.id] === true && !has(state.ledger, `lesson:${l.id}`)).map((l) => l.id)
+}
+
 // What a level screen needs: can it earn, which parts are open, lesson count, test result.
 export function levelStatus(state, levelId) {
   const level = levelById(levelId)
   if (!level) return null
   const v = view(state)
   const record = state.tests[levelId]
+  const unpaid = unpaidLessons(state, levelId)
   return {
     canEarn: canEarn(v, levelId),
     ...levelPartsOpen(v, levelId),
@@ -43,6 +64,8 @@ export function levelStatus(state, levelId) {
     lessonsTotal: level.lessons.length,
     passed: Boolean(record?.passed),
     best: record?.best ?? 0,
+    unpaid,
+    unpaidAmount: unpaid.reduce((sum, id) => sum + lessonReward(id), 0),
   }
 }
 

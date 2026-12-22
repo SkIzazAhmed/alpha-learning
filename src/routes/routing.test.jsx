@@ -3,6 +3,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App'
 import { createStore, STORAGE_KEY } from '../progress/store.js'
+import { levelById } from '../content/worlds/index.js'
 
 function memoryStorage() {
   const m = new Map()
@@ -89,6 +90,21 @@ describe('routes', () => {
     expect(screen.getByText('Finding Alphas, chapter 2, page 7')).toBeInTheDocument()
     expect(screen.getByText('Notes open · earning opens after Introduction to alpha design')).toBeInTheDocument()
     expect(screen.getAllByText('Pass Introduction to alpha design’s level test first.').length).toBeGreaterThan(0)
+  })
+
+  it('/level/w1-ch2 marks lessons read before it could earn as "Done · replay to earn"', async () => {
+    const storage = memoryStorage()
+    const s = createStore(storage)
+    for (const id of ['w1-ch2', 'w1-ch1']) for (const lesson of levelById(id).lessons) s.completeLesson(lesson.id)
+    const bank = levelById('w1-ch1').bank
+    const a = s.startTest('level', 'w1-ch1')
+    for (const d of a.draw) s.answerTest('level', 'w1-ch1', d.id, bank.find((q) => q.id === d.id).answer)
+    s.finishTest('level', 'w1-ch1')
+    renderAt('/level/w1-ch2', storage)
+    await screen.findByRole('heading', { level: 1, name: levelById('w1-ch2').title })
+    const lessons = within(screen.getByRole('region', { name: 'Lessons' }))
+    expect(lessons.getAllByText(/^Done · replay to earn \$[\d,]+$/)).toHaveLength(levelById('w1-ch2').lessons.length)
+    expect(lessons.queryByText(/^Done$/)).toBeNull()
   })
 
   it('/lesson/:id opens the lesson player inside one main landmark with one fund counter', async () => {

@@ -13,7 +13,7 @@ import { STORAGE_KEY, defaultState, parseSaved, merge } from './state.js'
 import { view, inventory } from './selectors.js'
 
 export { STORAGE_KEY } from './state.js'
-export { fund, view, levelStatus, todayGoal, inventory, DAILY_GOAL } from './selectors.js'
+export { fund, view, levelStatus, todayGoal, inventory, unpaidLessons, lessonReward, DAILY_GOAL } from './selectors.js'
 
 const LEVEL_OF_LESSON = new Map(LEVELS.flatMap((level) => level.lessons.map((lesson) => [lesson.id, level])))
 const PUZZLES = new Set(['order', 'match'])

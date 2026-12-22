@@ -3,7 +3,7 @@ import { levelById } from '@/content/worlds/index.js'
 import { payout } from '@/game/money.js'
 import { PASS } from '@/game/tests.js'
 import { useStore } from '@/progress/StoreProvider.jsx'
-import { levelStatus } from '@/progress/store.js'
+import { levelStatus, lessonReward } from '@/progress/store.js'
 import { CARD, KICKER, earningLockNote, partsLockReason } from '@/play/playerParts.jsx'
 import { formatMoney } from '@/play/format.js'
 import { useTheme } from '@/themes/ThemeProvider.jsx'
@@ -50,12 +50,15 @@ export default function Level() {
             <ol className="flex flex-col gap-2">
               {level.lessons.map((lesson, i) => {
                 const done = state.lessons[lesson.id] === true
+                const unpaid = status.unpaid.includes(lesson.id)
+                let mark = done ? 'Done' : 'Not done'
+                if (unpaid) mark = `Done · replay to earn ${formatMoney(lessonReward(lesson.id))}`
                 return (
                   <li key={lesson.id}>
                     <Link to={`/lesson/${lesson.id}`} className={ROW}>
                       <span aria-hidden="true" className="w-6 flex-none text-center font-extrabold">{done ? '✓' : i + 1}</span>
                       <span className="min-w-0 flex-1 font-semibold">{lesson.title}</span>
-                      <span className={KICKER}>{done ? 'Done' : 'Not done'}</span>
+                      <span className={KICKER}>{mark}</span>
                     </Link>
                   </li>
                 )

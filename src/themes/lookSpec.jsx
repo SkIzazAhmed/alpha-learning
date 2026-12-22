@@ -3,7 +3,8 @@ import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { StoreProvider } from '@/progress/StoreProvider.jsx'
-import { worldById } from '@/content/worlds/index.js'
+import { levelById, worldById } from '@/content/worlds/index.js'
+import { createStore } from '@/progress/store.js'
 import { expectScopedCss } from './testUtils.js'
 
 function memoryStorage() {
@@ -15,12 +16,24 @@ function memoryStorage() {
   }
 }
 
-const wrap = (ui) =>
+const wrap = (ui, storage = memoryStorage()) =>
   render(
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <StoreProvider storage={memoryStorage()}>{ui}</StoreProvider>
+      <StoreProvider storage={storage}>{ui}</StoreProvider>
     </MemoryRouter>,
   )
+
+// Chapter 2's lessons read early, then chapter 1 passed: chapter 2's lessons can still pay.
+function readAheadStorage() {
+  const storage = memoryStorage()
+  const s = createStore(storage)
+  for (const id of ['w1-ch2', 'w1-ch1']) for (const lesson of levelById(id).lessons) s.completeLesson(lesson.id)
+  const bank = levelById('w1-ch1').bank
+  const a = s.startTest('level', 'w1-ch1')
+  for (const d of a.draw) s.answerTest('level', 'w1-ch1', d.id, bank.find((q) => q.id === d.id).answer)
+  s.finishTest('level', 'w1-ch1')
+  return storage
+}
 
 // What every look must provide: its exports, a Shell that follows the contract, a
 // picker tile, fonts on demand, and CSS scoped to the look.
@@ -44,6 +57,12 @@ export function describeLook(name, id, { look, Shell, tokensCss }) {
       unmount()
       wrap(<Suspense fallback={null}><look.WorldView world={worldById(2)} /></Suspense>)
       expect(await screen.findByText('Coming soon')).toBeInTheDocument()
+    })
+
+    it('WorldView says lessons read before their level could earn can still pay', async () => {
+      wrap(<Suspense fallback={null}><look.WorldView world={worldById(1)} /></Suspense>, readAheadStorage())
+      const n = levelById('w1-ch2').lessons.length
+      expect(await screen.findByText(new RegExp(`replay ${n} to earn \\$[\\d,]+`))).toBeInTheDocument()
     })
 
     it('Shell with a title gives one main landmark, the back link, the fund and the heading', () => {

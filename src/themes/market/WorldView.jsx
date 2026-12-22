@@ -3,7 +3,7 @@ import { WORLDS } from '@/content/worlds/index.js'
 import { useStore } from '@/progress/StoreProvider.jsx'
 import { levelStatus } from '@/progress/store.js'
 import FundCounter from '@/play/FundCounter.jsx'
-import { chapterSpan, levelsOf } from '@/play/levelView.js'
+import { chapterSpan, levelsOf, lessonsLine } from '@/play/levelView.js'
 import { earningLockNote } from '@/play/playerParts.jsx'
 import Candles from './Candles.jsx'
 import Headline from './Headline.jsx'
@@ -23,7 +23,7 @@ function LevelRow({ level, status }) {
         <span className="mk-name">{level.title}</span>
         <span className="mk-sub">
           {status.canEarn
-            ? `${status.lessonsDone} of ${status.lessonsTotal} lessons done`
+            ? lessonsLine(status)
             : earningLockNote(level.id)}
         </span>
       </span>

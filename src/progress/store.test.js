@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createStore, STORAGE_KEY, fund, view, levelStatus, todayGoal, inventory } from './store.js'
+import { createStore, STORAGE_KEY, fund, view, levelStatus, todayGoal, inventory, unpaidLessons, lessonReward } from './store.js'
 import { levelById, bossByWorld } from '@/content/worlds/index.js'
 import { makeCall } from '@/game/calls.js'
 
@@ -124,6 +124,23 @@ describe('lessons', () => {
     s.completeLesson('w1-ch2-l1')
     s.completeLesson('w1-ch2-l1')
     expect(fund(s.get()) - before).toBe(1000 + 1500)
+  })
+
+  it('lists lessons read before their level could earn as unpaid once it can, with what replaying pays', () => {
+    const s = createStore(memoryStorage())
+    finishLessons(s, 'w1-ch2')
+    expect(unpaidLessons(s.get(), 'w1-ch2')).toEqual([])
+    finishLessons(s, L1)
+    passTest(s, L1)
+    const ids2 = levelById('w1-ch2').lessons.map((l) => l.id)
+    expect(unpaidLessons(s.get(), 'w1-ch2')).toEqual(ids2)
+    const status = levelStatus(s.get(), 'w1-ch2')
+    expect(status.unpaid).toEqual(ids2)
+    expect(status.unpaidAmount).toBe(ids2.reduce((sum, id) => sum + lessonReward(id), 0))
+    expect(lessonReward('w1-ch2-l1')).toBe(levelById('w1-ch2').lessons[0].activities.some((a) => ['order', 'match'].includes(a.type)) ? 2500 : 1000)
+    s.completeLesson(ids2[0])
+    expect(unpaidLessons(s.get(), 'w1-ch2')).toEqual(ids2.slice(1))
+    expect(unpaidLessons(s.get(), L1)).toEqual([])
   })
 
   it('counts lessons toward the daily goal of 2', () => {

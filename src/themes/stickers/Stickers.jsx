@@ -3,7 +3,7 @@ import { payout } from '@/game/money.js'
 import { PASS } from '@/game/tests.js'
 import { levelStatus } from '@/progress/store.js'
 import { formatMoney } from '@/play/format.js'
-import { levelsOf, worldStatus } from '@/play/levelView.js'
+import { lessonsLine, levelsOf, replayLine, worldStatus } from '@/play/levelView.js'
 import { bossLockReason, earningLockNote } from '@/play/playerParts.jsx'
 
 const COLOURS = ['blue', 'orange', 'green', 'pink']
@@ -28,6 +28,7 @@ function LevelSticker({ level, status, colour, detailed }) {
       {passed && <Star />}
       <span className="sk-stk-name">{level.title}</span>
       {passed && <span className="sk-stk-state">Earned</span>}
+      {passed && status.unpaid.length > 0 && <span className="sk-stk-note">{`Read early: ${replayLine(status)}`}</span>}
       {!passed && canEarn && (
         <>
           <span className="sk-dots" aria-hidden="true">
@@ -35,7 +36,7 @@ function LevelSticker({ level, status, colour, detailed }) {
               <span key={i} className={i < lessonsDone ? 'on' : ''} />
             ))}
           </span>
-          <span className="sk-stk-note">{`${lessonsDone} of ${lessonsTotal} lessons done`}</span>
+          <span className="sk-stk-note">{lessonsLine(status)}</span>
         </>
       )}
       {!passed && !canEarn && (

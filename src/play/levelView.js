@@ -1,6 +1,7 @@
 import { LEVELS, WORLDS } from '@/content/worlds/index.js'
 import { bossOpen } from '@/game/unlock.js'
-import { view } from '@/progress/store.js'
+import { view, unpaidLessons, lessonReward } from '@/progress/store.js'
+import { formatMoney } from './format.js'
 
 // Read-only summaries the map screens (Home, WorldView) share.
 
@@ -10,6 +11,17 @@ export function chapterSpan(world) {
   const first = world.chapters[0]
   const last = world.chapters[world.chapters.length - 1]
   return first === last ? `chapter ${first}` : `chapters ${first} to ${last}`
+}
+
+// "3 of 4 lessons done", plus what replaying lessons read before the level could earn pays.
+export function lessonsLine(status) {
+  const done = `${status.lessonsDone} of ${status.lessonsTotal} lessons done`
+  return status.unpaid.length ? `${done} · ${replayLine(status)}` : done
+}
+
+// "replay 2 to earn $3,500" for a level's unpaid lessons ('' when there are none).
+export function replayLine(status) {
+  return status.unpaid.length ? `replay ${status.unpaid.length} to earn ${formatMoney(status.unpaidAmount)}` : ''
 }
 
 // { passed, total, open, cleared } for an available world's level tests and boss.
@@ -25,14 +37,20 @@ export function worldStatus(state, world) {
   }
 }
 
-// Where "Continue" goes, along the path that can earn: the first level (in order) whose
-// test is not passed decides it (its first unfinished lesson, then its unanswered trade
-// calls, then its test); once a world's tests are all passed, its boss; once that is
-// cleared, the next available world. { to, label }.
+// Where "Continue" goes, along the path that can earn: a lesson read before its level could
+// earn and not yet replayed comes first (in level order); then the first level whose test
+// is not passed decides it (its first unfinished lesson, then its unanswered trade calls,
+// then its test); once a world's tests are all passed, its boss; once that is cleared, the
+// next available world. { to, label }.
 export function nextStep(state) {
   const worlds = WORLDS.filter((w) => w.available)
   for (const world of worlds) {
     for (const level of levelsOf(world.id)) {
+      const [unpaid] = unpaidLessons(state, level.id)
+      if (unpaid) {
+        const title = level.lessons.find((l) => l.id === unpaid).title
+        return { to: `/lesson/${unpaid}`, label: `Continue: ${title} · replay to earn ${formatMoney(lessonReward(unpaid))}` }
+      }
       if (state.tests[level.id]?.passed) continue
       const lesson = level.lessons.find((l) => state.lessons[l.id] !== true)
       if (lesson) return { to: `/lesson/${lesson.id}`, label: `Continue: ${lesson.title}` }

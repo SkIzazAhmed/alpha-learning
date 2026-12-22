@@ -88,6 +88,29 @@ describe('nextStep follows the earning path', () => {
     expect(nextStep(s.get()).to).toBe('/lesson/w1-ch2-l1')
   })
 
+  it('lessons read before their level could earn: Continue goes back to the first unpaid one, not its calls', () => {
+    const s = fresh()
+    finishLessons(s, 'w1-ch2')
+    finishLessons(s, 'w1-ch1')
+    passTest(s, 'w1-ch1')
+    expect(s.get().ledger.some((e) => e.id.includes('w1-ch2'))).toBe(false)
+    const step = nextStep(s.get())
+    expect(step.to).toBe('/lesson/w1-ch2-l1')
+    expect(step.label).toMatch(new RegExp(`^Continue: ${levelById('w1-ch2').lessons[0].title} · replay to earn \\$[\\d,]+$`))
+    s.completeLesson('w1-ch2-l1')
+    expect(nextStep(s.get()).to).toBe('/lesson/w1-ch2-l2')
+    for (const lesson of levelById('w1-ch2').lessons) s.completeLesson(lesson.id)
+    expect(nextStep(s.get()).to).toBe('/level/w1-ch2/call/1')
+  })
+
+  it('a passed level with lessons still unpaid sends Continue back to them before the next level', () => {
+    const s = fresh()
+    finishLessons(s, 'w1-ch2')
+    passLevel(s, 'w1-ch1')
+    passTest(s, 'w1-ch2')
+    expect(nextStep(s.get()).to).toBe('/lesson/w1-ch2-l1')
+  })
+
   it('with every World 1 test passed goes to the boss, then says World 1 is cleared', () => {
     const s = fresh()
     for (const id of ['w1-ch1', 'w1-ch2', 'w1-ch3']) passLevel(s, id)

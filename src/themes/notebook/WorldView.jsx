@@ -6,7 +6,7 @@ import { useStore } from '@/progress/StoreProvider.jsx'
 import { levelStatus } from '@/progress/store.js'
 import FundCounter from '@/play/FundCounter.jsx'
 import { formatMoney } from '@/play/format.js'
-import { chapterSpan, levelsOf, worldStatus } from '@/play/levelView.js'
+import { chapterSpan, levelsOf, replayLine, worldStatus } from '@/play/levelView.js'
 import { bossLockReason, earningLockNote } from '@/play/playerParts.jsx'
 import Shell from './Shell.jsx'
 
@@ -37,6 +37,7 @@ function LevelRow({ level, status, lessons, current }) {
         ) : (
           <span className="nb-sub">{earningLockNote(level.id)}</span>
         )}
+        {status.unpaid.length > 0 && <span className="nb-sub">{`Read early: ${replayLine(status)}`}</span>}
       </span>
       <span className="nb-side">
         {hasSim(level) && (

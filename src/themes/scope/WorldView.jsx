@@ -6,7 +6,7 @@ import { useStore } from '@/progress/StoreProvider.jsx'
 import { levelStatus } from '@/progress/store.js'
 import FundCounter from '@/play/FundCounter.jsx'
 import { formatMoney } from '@/play/format.js'
-import { chapterSpan, levelsOf, worldStatus } from '@/play/levelView.js'
+import { chapterSpan, levelsOf, worldStatus, lessonsLine } from '@/play/levelView.js'
 import { bossLockReason, earningLockNote } from '@/play/playerParts.jsx'
 import Shell from './Shell.jsx'
 import Trace from './Trace.jsx'
@@ -35,7 +35,7 @@ function LevelChannel({ level, status, seed, current }) {
       <span className="scope-line scope-meta">
         <span className="scope-sub">
           {status.canEarn
-            ? `${status.lessonsDone} of ${status.lessonsTotal} lessons done`
+            ? lessonsLine(status)
             : earningLockNote(level.id)}
         </span>
         {status.passed && <span className="scope-mark is-good">passed</span>}
