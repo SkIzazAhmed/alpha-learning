@@ -24,6 +24,8 @@ const SHOP = {
   'look:market': PRICES.look,
   'look:stickers': PRICES.look,
 }
+// Six random base-36 characters, so two devices buying offline never make the same ledger id.
+const randomTag = (random) => Array.from({ length: 6 }, () => Math.floor(random() * 36).toString(36)).join('')
 const money = (n) => `$${n.toLocaleString('en-US')}`
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -200,7 +202,7 @@ function dropStaleAttempts(state) {
 
 // ---- the store ----
 
-export function createStore(storage = defaultStorage(), { now = () => Date.now() } = {}) {
+export function createStore(storage = defaultStorage(), { now = () => Date.now(), random = Math.random } = {}) {
   const today = () => dayKey(new Date(now()))
 
   // The saved state; null when nothing usable is saved, undefined when storage can't be read.
@@ -456,7 +458,7 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
         if (item === 'freeze' && inventory(s).freezes >= MAX_FREEZES) return [s, false]
         if (look && s.looks[look]) return [s, false]
         const seq = nextSeq(s.ledger)
-        const next = { ...s, ledger: [...s.ledger, { id: `buy:${item}:${seq}`, kind: 'buy', amount: -price, seq }] }
+        const next = { ...s, ledger: [...s.ledger, { id: `buy:${item}:${seq}:${randomTag(random)}`, kind: 'buy', amount: -price, seq }] }
         if (look) next.looks = { ...s.looks, [look]: true }
         return [next, true]
       })

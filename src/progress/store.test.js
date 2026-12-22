@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createStore, STORAGE_KEY, fund, view, levelStatus, todayGoal, inventory, unpaidLessons, lessonReward } from './store.js'
 import { levelById, bossByWorld } from '@/content/worlds/index.js'
 import { makeCall } from '@/game/calls.js'
+import { merge } from './state.js'
 
 function memoryStorage() {
   const m = new Map()
@@ -943,5 +944,23 @@ describe('selectors', () => {
     expect(levelStatus(s.get(), L2)).toMatchObject({ canEarn: false })
     finishLessons(s, L1)
     expect(levelStatus(s.get(), L1)).toMatchObject({ calls: true, test: true, lessonsDone: 4 })
+  })
+})
+
+describe('purchases made offline on two copies', () => {
+  // A generator that walks up from a given value, so each device gets its own repeatable tags.
+  const seeded = (from) => () => (from = (from + 0.137) % 1)
+
+  it('two offline purchases of a freeze on two copies both survive merge', () => {
+    const seed = { id: 'seed', kind: 'seed', amount: 100000, seq: 0 }
+    const a = createStore(storageWithLedger([seed]), { random: seeded(0.1) })
+    const b = createStore(storageWithLedger([seed]), { random: seeded(0.5) })
+    expect(a.buy('freeze')).toBe(true)
+    expect(b.buy('freeze')).toBe(true)
+    expect(ids(a.get())[1]).toMatch(/^buy:freeze:1:[0-9a-z]{6}$/)
+    expect(ids(b.get())[1]).toMatch(/^buy:freeze:1:[0-9a-z]{6}$/)
+    const both = merge(a.get(), b.get())
+    expect(inventory(both).freezes).toBe(2)
+    expect(fund(both)).toBe(fund(a.get()) + fund(b.get()) - fund(createStore(storageWithLedger([seed])).get()))
   })
 })
