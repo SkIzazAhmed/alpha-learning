@@ -59,6 +59,21 @@ describe('session', () => {
     await expect(remote.pull()).rejects.toMatchObject({ offline: true })
   })
 
+  it("still returns a live session's user when remembering it fails", async () => {
+    const broken = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError')
+      },
+      removeItem: () => {
+        throw new Error('SecurityError')
+      },
+    }
+    const remote = createSupabaseRemote(mockClient(), { storage: broken })
+    expect(await remote.getUser()).toEqual(mapped)
+    expect(await createSupabaseRemote(mockClient({ session: null }), { storage: broken }).getUser()).toBeNull()
+  })
+
   it('rejects as offline when nobody was known to be signed in', async () => {
     const client = mockClient()
     client.auth.getSession.mockResolvedValue({ data: { session: null }, error: retryable() })

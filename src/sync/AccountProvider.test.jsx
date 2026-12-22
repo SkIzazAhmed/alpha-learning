@@ -304,6 +304,22 @@ describe('a session that was already gone when the app opened', () => {
     expect(storage.has('alphaLearn.lastAccount')).toBe(false)
   })
 
+  it('signed out for sure, told by a session event before getUser answers: wiped too', async () => {
+    const storage = leftBehind()
+    const fake = createFakeRemote()
+    let answer
+    const remote = switchable({ ...fake, getUser: () => new Promise((r) => (answer = r)) })
+    renderAt('/', { storage, remote })
+    // auth-js sends SIGNED_OUT for a dead refresh token before the session read resolves.
+    await act(async () => remote.emit(null))
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
+    expect(storage.has(accountKey)).toBe(false)
+    expect(storage.has(`alphaLearn.sync:${user.id}`)).toBe(false)
+    expect(storage.has('alphaLearn.lastAccount')).toBe(false)
+    await act(async () => answer(null))
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
+  })
+
   it("the session can't be checked (offline): everything stays", async () => {
     const storage = leftBehind()
     const remote = createFakeRemote()

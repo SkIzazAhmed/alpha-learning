@@ -119,19 +119,23 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
     if (!remote) return undefined
     let live = true
     let changed = false
+    // Any definite "signed out", from the session read or a session event, in either order,
+    // clears the last account's progress: its session died, possibly while the app was closed.
+    // A failed read (offline) is not definite and clears nothing.
+    const signedOut = () => {
+      const last = readKey(storage, LAST_ACCOUNT)
+      if (last) wipe(storage, last)
+    }
     const off = remote.onUserChange((next) => {
       changed = true
+      if (!next) signedOut()
       if (live) setUser(next ?? null)
     })
     remote.getUser().then(
       (found) => {
-        if (!live || changed) return
-        // A definite "signed out": the last account's session died while the app was closed.
-        const last = readKey(storage, LAST_ACCOUNT)
-        if (!found && last) wipe(storage, last)
-        setUser(found ?? null)
+        if (!found) signedOut()
+        if (live && !changed) setUser(found ?? null)
       },
-      // Unknown (offline): keep everything; the session may still be alive.
       () => live && !changed && setUser(null),
     )
     return () => {

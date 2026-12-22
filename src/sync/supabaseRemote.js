@@ -29,10 +29,15 @@ async function request(run) {
 const toUser = ({ id, email, user_metadata: meta }) => ({ id, name: meta?.full_name || meta?.name || email, email })
 
 export function createSupabaseRemote(client, { storage = window.localStorage } = {}) {
+  // Best effort: a storage error never turns a live session into "signed out".
   const remember = (authUser) => {
     const user = authUser ? toUser(authUser) : null
-    if (user) storage.setItem(USER_KEY, JSON.stringify(user))
-    else storage.removeItem(USER_KEY)
+    try {
+      if (user) storage.setItem(USER_KEY, JSON.stringify(user))
+      else storage.removeItem(USER_KEY)
+    } catch {
+      // only the offline fallback is lost
+    }
     return user
   }
 
