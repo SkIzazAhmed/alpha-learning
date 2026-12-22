@@ -166,6 +166,9 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
   return {
     get: () => state,
 
+    // The store's wall clock (ms), so players time things on the same clock it saves.
+    now: () => now(),
+
     subscribe(fn) {
       if (listeners.size === 0 && canListen) window.addEventListener('storage', onStorage)
       listeners.add(fn)
@@ -295,8 +298,9 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
       })
     },
 
-    // Spends one held hint (one per attempt). Returns the two original option indexes to
-    // cross out, the same ones again for that question, or null.
+    // Spends one held hint (one per attempt). Returns the original option indexes to cross
+    // out (two, or fewer so that the right option and at least one wrong one stay showing),
+    // the same ones again for that question, or null (nothing spent when none can go).
     useHint(kind, id, questionId) {
       const info = testInfo(kind, id)
       const question = info?.bank.find((q) => q.id === questionId)
@@ -308,8 +312,10 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
         if (inventory(s).hints < 1) return [s, null]
         const r = rng(seedOf(`${attempt.seed}:${questionId}`))
         const wrong = question.options.map((_, i) => i).filter((i) => i !== question.answer)
+        const count = Math.min(2, wrong.length - 1)
+        if (count < 1) return [s, null]
         const byRandom = wrong.map((i) => [r(), i]).sort((a, b) => a[0] - b[0])
-        const crossed = byRandom.slice(0, 2).map(([, i]) => i).sort((a, b) => a - b)
+        const crossed = byRandom.slice(0, count).map(([, i]) => i).sort((a, b) => a - b)
         let next = withAttempt(s, info, { ...attempt, hint: { questionId, crossed } })
         next = pay(next, `use:hint:${kind}:${id}:${attempt.n}`, 'use', 0)
         return [next, crossed]
