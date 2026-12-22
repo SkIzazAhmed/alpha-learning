@@ -7,7 +7,6 @@ import { addDays, dayKey } from '@/game/days.js'
 import { formatMoney } from '@/play/format.js'
 import { useAccount } from '@/sync/AccountProvider.jsx'
 import { useTheme } from '@/themes/ThemeProvider.jsx'
-import Page from './Page.jsx'
 
 const H2 = 'text-xl font-extrabold [font-family:var(--font-heading,inherit)]'
 const DAYS = 30
@@ -200,7 +199,9 @@ function Dashboard({ remote }) {
 
   useEffect(() => {
     let live = true
-    Promise.all([remote.adminPlayers(), remote.adminActivity(DAYS)]).then(
+    // The window starts on the admin's own local day, DAYS - 1 days before today.
+    const from = addDays(dayKey(new Date()), -(DAYS - 1))
+    Promise.all([remote.adminPlayers(), remote.adminActivity(from)]).then(
       ([players, activity]) => live && setLoaded({ players, activity }),
       () => live && setLoaded({ failed: true }),
     )
@@ -252,11 +253,10 @@ export default function Admin() {
   else if (!isAdmin) body = <p className="text-base">This page is for admins.</p>
   else body = <Dashboard remote={remote} />
 
+  // App wraps this lazy page in its Page boundary, whose placeholder also covers the look's Shell.
   return (
-    <Page>
-      <Shell title="Admin" back={{ to: '/settings', label: 'Settings' }}>
-        {body}
-      </Shell>
-    </Page>
+    <Shell title="Admin" back={{ to: '/settings', label: 'Settings' }}>
+      {body}
+    </Shell>
   )
 }

@@ -36,11 +36,16 @@ describe('summaryOf', () => {
     expect(summaryOf({ ...state, ledger }, TODAY).fund).toBe(10250)
   })
 
-  it('prefers a passed level over a later level with a lesson started', () => {
+  it('names a later level with a lesson done over an earlier passed one', () => {
     const state = { ...fresh(), tests: passed(L1.id), lessons: lessonsDone(L2) }
     const summary = summaryOf(state, TODAY)
     expect(summary.levelsPassed).toEqual([L1.id])
-    expect(summary.furthest).toBe(L1.id)
+    expect(summary.furthest).toBe(L2.id)
+  })
+
+  it('names a later passed level over an earlier one with a lesson done', () => {
+    const state = { ...fresh(), tests: passed(L3.id), lessons: lessonsDone(L1) }
+    expect(summaryOf(state, TODAY).furthest).toBe(L3.id)
   })
 
   it('names the level with a lesson done when nothing is passed', () => {
@@ -48,9 +53,14 @@ describe('summaryOf', () => {
     expect(summaryOf(state, TODAY).furthest).toBe(L1.id)
   })
 
-  it('names the first level in content order with a lesson done', () => {
+  it('names the latest level in content order with a lesson done', () => {
     const state = { ...fresh(), lessons: lessonsDone(L3, L2) }
-    expect(summaryOf(state, TODAY).furthest).toBe(L2.id)
+    expect(summaryOf(state, TODAY).furthest).toBe(L3.id)
+  })
+
+  it('does not count a failed test as progress', () => {
+    const state = { ...fresh(), lessons: lessonsDone(L1), tests: { [L2.id]: { attempts: {}, passed: false, best: 1 } } }
+    expect(summaryOf(state, TODAY).furthest).toBe(L1.id)
   })
 
   it('lists passed levels in content order, skipping failed tests', () => {

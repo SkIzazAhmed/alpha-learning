@@ -1,6 +1,6 @@
 import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { AccountProvider } from '@/sync/AccountProvider.jsx'
+import { AccountProvider, useAccount } from '@/sync/AccountProvider.jsx'
 import { ThemeProvider } from '@/themes/ThemeProvider.jsx'
 import Home from '@/routes/Home.jsx'
 import World from '@/routes/World.jsx'
@@ -23,20 +23,28 @@ export default function App({ storage, now, remote }) {
     <AccountProvider storage={storage} now={now} remote={remote}>
       <ThemeProvider>
         <RouteChange />
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/world/:id" element={<World />} />
-          <Route path="/world/:id/boss" element={<Boss />} />
-          <Route path="/level/:id" element={<Level />} />
-          <Route path="/level/:id/test" element={<Test />} />
-          <Route path="/level/:id/call/:n" element={<Call />} />
-          <Route path="/lesson/:id" element={<Lesson />} />
-          <Route path="/shop" element={<Shop />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/admin" element={<Page><Admin /></Page>} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <AppRoutes />
       </ThemeProvider>
     </AccountProvider>
+  )
+}
+
+// With accounts off there is no /admin, so it goes home like any unknown path, as in R1.
+function AppRoutes() {
+  const { mode } = useAccount()
+  return (
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/world/:id" element={<World />} />
+      <Route path="/world/:id/boss" element={<Boss />} />
+      <Route path="/level/:id" element={<Level />} />
+      <Route path="/level/:id/test" element={<Test />} />
+      <Route path="/level/:id/call/:n" element={<Call />} />
+      <Route path="/lesson/:id" element={<Lesson />} />
+      <Route path="/shop" element={<Shop />} />
+      <Route path="/settings" element={<Settings />} />
+      {mode !== 'off' && <Route path="/admin" element={<Page><Admin /></Page>} />}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }

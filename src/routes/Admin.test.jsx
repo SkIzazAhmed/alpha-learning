@@ -75,9 +75,11 @@ describe('admin page access', () => {
     expect(remote.adminActivity).not.toHaveBeenCalled()
   })
 
-  it('has no admins when accounts are off', async () => {
+  it('goes to the home page when accounts are off, as before accounts', async () => {
     renderAdmin(null)
-    expect(await screen.findByText('This page is for admins.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'AlphaLearn' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Admin' })).toBeNull()
+    expect(screen.queryByText('This page is for admins.')).toBeNull()
   })
 
   it('links back to Settings', async () => {
@@ -187,12 +189,21 @@ describe('players table', () => {
   })
 })
 
+describe('page wrapping', () => {
+  // App's route already wraps the lazy page in Page, which also covers the look's Shell.
+  it('does not wrap itself in a second <Page>', async () => {
+    const source = (await import('./Admin.jsx?raw')).default
+    expect(source).not.toMatch(/<Page>|from '\.\/Page\.jsx'/)
+  })
+})
+
 describe('charts', () => {
   it('shows 30 days of activity ending today, with 0 for days without rows', async () => {
     const remote = fake({ activity: [{ day: '2026-12-22', players: 4 }, { day: '2026-12-01', players: 2 }] })
     renderAdmin(remote)
     const rows = bodyRows(await screen.findByRole('table', { name: 'Players active each day, last 30 days' })).map(cells)
-    expect(remote.adminActivity).toHaveBeenCalledWith(30)
+    // From the admin's own day 29 days ago, not the database's.
+    expect(remote.adminActivity).toHaveBeenCalledWith('2026-11-23')
     expect(rows).toHaveLength(30)
     expect(rows[0]).toEqual(['2026-11-23', '0'])
     expect(rows[8]).toEqual(['2026-12-01', '2'])

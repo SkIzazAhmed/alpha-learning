@@ -38,6 +38,12 @@ beforeEach(() => {
 })
 
 describe('routes', () => {
+  it('/admin goes to the home page when accounts are off, like any unknown path', async () => {
+    renderAt('/admin')
+    expect(await screen.findByRole('heading', { level: 1, name: 'AlphaLearn' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Admin' })).toBeNull()
+  })
+
   it('/ shows the home page in the notebook look with the fund, World 1 and coming-soon worlds', async () => {
     renderAt('/')
     expect(await screen.findByRole('heading', { level: 1, name: 'AlphaLearn' })).toBeInTheDocument()
