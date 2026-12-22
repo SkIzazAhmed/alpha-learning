@@ -1,20 +1,15 @@
 import { Link } from 'react-router-dom'
 import { WORLDS } from '@/content/worlds/index.js'
-import { payout } from '@/game/money.js'
-import { PASS } from '@/game/tests.js'
 import { useStore } from '@/progress/StoreProvider.jsx'
 import { levelStatus } from '@/progress/store.js'
 import FundCounter from '@/play/FundCounter.jsx'
-import { formatMoney } from '@/play/format.js'
-import { chapterSpan, levelsOf, worldStatus, lessonsLine } from '@/play/levelView.js'
+import { bossLine, chapterSpan, hasSim, levelsOf, worldStatus, lessonsLine } from '@/play/levelView.js'
 import { bossLockReason, earningLockNote } from '@/play/playerParts.jsx'
 import Shell from './Shell.jsx'
 import Trace from './Trace.jsx'
 
 // One trace colour per level, in play order.
 const COLORS = ['var(--chart-2)', 'var(--chart-1)', '#f5d90a']
-
-const hasSim = (level) => level.lessons.some((lesson) => lesson.activities.some((a) => a.type === 'sim'))
 
 function LevelChannel({ level, status, seed, current }) {
   const share = status.passed ? 1 : status.lessonsDone / status.lessonsTotal
@@ -48,7 +43,6 @@ function LevelChannel({ level, status, seed, current }) {
 // The boss as the trigger channel: it arms once every level test is passed.
 function Boss({ state, world }) {
   const { open, cleared } = worldStatus(state, world)
-  const { n, need } = PASS.boss
   let mode = open ? 'Armed' : 'Not armed'
   if (cleared) mode = 'Cleared'
   const body = (
@@ -62,7 +56,7 @@ function Boss({ state, world }) {
         <path d="M0 22 H150 V6 H196 V22 H346" strokeWidth="2.5" />
         <path d="M0 14 H346" strokeWidth="1" strokeDasharray="3 6" />
       </svg>
-      <span className="scope-sub">{`${n} mixed questions, ${need} right to clear · pays ${formatMoney(payout('boss', world.id))}`}</span>
+      <span className="scope-sub">{bossLine(world)}</span>
       {!open && <span className="scope-sub">{bossLockReason(state, world.id)}</span>}
     </>
   )

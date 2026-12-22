@@ -1,9 +1,6 @@
 import { Link } from 'react-router-dom'
-import { payout } from '@/game/money.js'
-import { PASS } from '@/game/tests.js'
 import { levelStatus } from '@/progress/store.js'
-import { formatMoney } from '@/play/format.js'
-import { lessonsLine, levelsOf, replayLine, worldStatus } from '@/play/levelView.js'
+import { bossLine, lessonsLine, levelsOf, replayLine, worldStatus } from '@/play/levelView.js'
 import { bossLockReason, earningLockNote } from '@/play/playerParts.jsx'
 
 const COLOURS = ['blue', 'orange', 'green', 'pink']
@@ -49,7 +46,6 @@ function LevelSticker({ level, status, colour, detailed }) {
 // The world's boss: the gold sticker, with its lock reason until it opens.
 function BossSticker({ state, world }) {
   const { open, cleared } = worldStatus(state, world)
-  const { n, need } = PASS.boss
   let kind = open ? 'open' : 'locked'
   let stamp = open ? 'Open now' : 'Locked'
   if (cleared) {
@@ -61,7 +57,7 @@ function BossSticker({ state, world }) {
       <span className="sk-stk-kicker">{`Boss sticker · ${stamp}`}</span>
       <Star />
       <span className="sk-stk-name">{`Boss round: ${world.name}`}</span>
-      <span className="sk-stk-note">{`${n} mixed questions, ${need} right to clear · pays ${formatMoney(payout('boss', world.id))}`}</span>
+      <span className="sk-stk-note">{bossLine(world)}</span>
       {!open && <span className="sk-stk-note">{bossLockReason(state, world.id)}</span>}
     </>
   )

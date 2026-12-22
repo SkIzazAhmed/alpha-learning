@@ -2,7 +2,6 @@
 import { fundOf, has } from '@/game/ledger.js'
 import { payout } from '@/game/money.js'
 import { canEarn, levelPartsOpen } from '@/game/unlock.js'
-import { dayKey } from '@/game/days.js'
 import { LEVELS, levelById, unlockWorlds } from '@/content/worlds/index.js'
 
 export const DAILY_GOAL = 2
@@ -69,8 +68,8 @@ export function levelStatus(state, levelId) {
   }
 }
 
-// Distinct lessons finished on a day (local date key) against the daily goal.
-export function todayGoal(state, today = dayKey(new Date())) {
+// Distinct lessons finished on a day (local date key, e.g. store.today()) against the daily goal.
+export function todayGoal(state, today) {
   const done = state.days.played[today]?.lessons.length ?? 0
   return { done, goal: DAILY_GOAL, met: done >= DAILY_GOAL }
 }

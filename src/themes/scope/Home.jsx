@@ -4,12 +4,9 @@ import { useStore } from '@/progress/StoreProvider.jsx'
 import { todayGoal } from '@/progress/store.js'
 import FundCounter from '@/play/FundCounter.jsx'
 import Notices from '@/play/Notices.jsx'
-import { levelsOf, nextStep, worldStatus } from '@/play/levelView.js'
+import { dayCount, levelsOf, nextStep, shortSpan, worldDetail, worldStatus } from '@/play/levelView.js'
 import Shell from './Shell.jsx'
 import Trace from './Trace.jsx'
-
-const shortSpan = ({ chapters }) =>
-  chapters.length === 1 ? `Ch ${chapters[0]}` : `Ch ${chapters[0]}–${chapters[chapters.length - 1]}`
 
 // Lessons finished and level tests passed, as a share of all of them.
 function worldShare(state, worldId) {
@@ -36,7 +33,7 @@ function Readouts({ streak, done, goal }) {
       <div className="scope-readout">
         <span className="scope-label" aria-hidden="true">Streak</span>
         <p>
-          <span className="sr-only">{`Streak: ${streak} ${streak === 1 ? 'day' : 'days'}`}</span>
+          <span className="sr-only">{`Streak: ${dayCount(streak)}`}</span>
           <span className="scope-value" aria-hidden="true">{`${streak} d`}</span>
         </p>
       </div>
@@ -56,8 +53,7 @@ function Readouts({ streak, done, goal }) {
 }
 
 function Channel({ world, status, share, live }) {
-  let detail = 'Coming soon'
-  if (status) detail = status.cleared ? 'boss beaten' : `${status.passed} of ${status.total} levels passed`
+  const detail = worldDetail(status)
   let mark = 'Idle'
   if (status) mark = status.cleared ? 'Locked in' : live ? 'Live' : 'Ready'
   const body = (
@@ -84,8 +80,8 @@ function Channel({ world, status, share, live }) {
 
 // The scope's world map: every world is a channel on the screen.
 export default function Home() {
-  const { state } = useStore()
-  const { done, goal } = todayGoal(state)
+  const { state, store } = useStore()
+  const { done, goal } = todayGoal(state, store.today())
   const next = nextStep(state)
   const statuses = new Map(WORLDS.filter((w) => w.available).map((w) => [w.id, worldStatus(state, w)]))
   const liveId = WORLDS.find((w) => w.available && !statuses.get(w.id).cleared)?.id

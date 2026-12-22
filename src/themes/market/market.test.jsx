@@ -42,7 +42,7 @@ const candles = () =>
 describe('market Home', () => {
   it('quotes the fund, streak and goal, with Continue above the chart and listings', async () => {
     show(<look.Home />)
-    const worlds = await screen.findByRole('list', { name: 'Worlds' })
+    await screen.findByRole('list', { name: 'Worlds' })
     expect(screen.getByRole('link', { name: /Fund \$10,000/ })).toHaveAttribute('href', '/shop')
     expect(screen.getByText('Streak: 0 days')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Today’s goal: 0 of 2 lessons done' })).toHaveTextContent('0/2')

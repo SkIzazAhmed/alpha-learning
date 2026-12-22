@@ -4,13 +4,13 @@ import { useStore } from '@/progress/StoreProvider.jsx'
 import { todayGoal } from '@/progress/store.js'
 import FundCounter from '@/play/FundCounter.jsx'
 import Notices from '@/play/Notices.jsx'
-import { chapterSpan, nextStep, worldStatus } from '@/play/levelView.js'
+import { chapterSpan, dayCount, nextStep, worldStatus } from '@/play/levelView.js'
 import Stickers from './Stickers.jsx'
 import Shell from './Shell.jsx'
 
 // The album's cover: its name, the fund, and the streak and today's goal.
 function Cover({ streak, done, goal }) {
-  const days = `${streak} ${streak === 1 ? 'day' : 'days'}`
+  const days = dayCount(streak)
   return (
     <header className="sk-cover">
       <div className="sk-cover-in">
@@ -70,8 +70,8 @@ function AlbumPage({ state, world }) {
 }
 
 export default function Home() {
-  const { state } = useStore()
-  const { done, goal } = todayGoal(state)
+  const { state, store } = useStore()
+  const { done, goal } = todayGoal(state, store.today())
   const next = nextStep(state)
 
   return (

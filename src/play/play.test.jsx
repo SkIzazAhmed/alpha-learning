@@ -33,10 +33,10 @@ function Probe() {
   api = useStore()
   return null
 }
-function renderIn(ui, storage = memoryStorage()) {
+function renderIn(ui, storage = memoryStorage(), now = undefined) {
   render(
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <StoreProvider storage={storage}>
+      <StoreProvider storage={storage} now={now}>
         <Probe />
         {ui}
       </StoreProvider>
@@ -114,6 +114,14 @@ describe('LessonPlayer', () => {
     expect(screen.getByText('1 of 2 lessons today. Fund now $12,500.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Next lesson' })).toHaveAttribute('href', '/next')
     expect(screen.getByRole('link', { name: 'Back to the map' })).toHaveAttribute('href', '/world')
+  })
+
+  it('the done screen counts today’s goal by the store’s clock, not the device date', () => {
+    renderIn(<LessonPlayer lesson={fixture([MCQ])} />, memoryStorage(), () => new Date(2020, 0, 15, 10).getTime())
+    start()
+    solveMcq()
+    click('Finish lesson')
+    expect(screen.getByText(/^1 of 2 lessons today./)).toBeInTheDocument()
   })
 
   it('a wrong pick shows the explanation, changes nothing in the ledger, and can be retried', () => {

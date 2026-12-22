@@ -3,13 +3,11 @@ import { WORLDS } from '@/content/worlds/index.js'
 import { useStore } from '@/progress/StoreProvider.jsx'
 import { levelStatus } from '@/progress/store.js'
 import FundCounter from '@/play/FundCounter.jsx'
-import { chapterSpan, levelsOf, lessonsLine } from '@/play/levelView.js'
+import { chapterSpan, hasSim, levelsOf, lessonsLine } from '@/play/levelView.js'
 import { earningLockNote } from '@/play/playerParts.jsx'
 import Candles from './Candles.jsx'
 import Headline from './Headline.jsx'
 import Shell from './Shell.jsx'
-
-const hasSim = (level) => level.lessons.some((lesson) => lesson.activities.some((a) => a.type === 'sim'))
 
 function LevelRow({ level, status }) {
   return (

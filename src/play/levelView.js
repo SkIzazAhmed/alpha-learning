@@ -1,4 +1,6 @@
 import { LEVELS, WORLDS } from '@/content/worlds/index.js'
+import { payout } from '@/game/money.js'
+import { PASS } from '@/game/tests.js'
 import { bossOpen } from '@/game/unlock.js'
 import { view, unpaidLessons, lessonReward } from '@/progress/store.js'
 import { formatMoney } from './format.js'
@@ -12,6 +14,28 @@ export function chapterSpan(world) {
   const last = world.chapters[world.chapters.length - 1]
   return first === last ? `chapter ${first}` : `chapters ${first} to ${last}`
 }
+
+// "Ch 2" or "Ch 1–3": a world's chapters, short.
+export const shortSpan = ({ chapters }) =>
+  chapters.length === 1 ? `Ch ${chapters[0]}` : `Ch ${chapters[0]}–${chapters[chapters.length - 1]}`
+
+// Whether any of a level's lessons has a simulator activity.
+export const hasSim = (level) => level.lessons.some((lesson) => lesson.activities.some((a) => a.type === 'sim'))
+
+// "10 mixed questions, 8 right to clear · pays $75,000" for a world's boss round.
+export function bossLine(world) {
+  const { n, need } = PASS.boss
+  return `${n} mixed questions, ${need} right to clear · pays ${formatMoney(payout('boss', world.id))}`
+}
+
+// A world's progress in a few words, from worldStatus (undefined for a world still to come).
+export function worldDetail(status) {
+  if (!status) return 'Coming soon'
+  return status.cleared ? 'boss beaten' : `${status.passed} of ${status.total} levels passed`
+}
+
+// "1 day", "3 days".
+export const dayCount = (n) => `${n} ${n === 1 ? 'day' : 'days'}`
 
 // "3 of 4 lessons done", plus what replaying lessons read before the level could earn pays.
 export function lessonsLine(status) {

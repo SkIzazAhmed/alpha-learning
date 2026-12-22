@@ -4,15 +4,13 @@ import { useStore } from '@/progress/StoreProvider.jsx'
 import { todayGoal } from '@/progress/store.js'
 import FundCounter from '@/play/FundCounter.jsx'
 import Notices from '@/play/Notices.jsx'
-import { nextStep, worldStatus } from '@/play/levelView.js'
+import { dayCount, nextStep, shortSpan, worldDetail, worldStatus } from '@/play/levelView.js'
 import Candles from './Candles.jsx'
 import Headline from './Headline.jsx'
 import Shell from './Shell.jsx'
 
-const shortSpan = ({ chapters }) =>
-  chapters.length === 1 ? `Ch ${chapters[0]}` : `Ch ${chapters[0]}–${chapters[chapters.length - 1]}`
-
-const today = () => new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+// The masthead date, by the store's clock.
+const dateLine = (ms) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 
 // The headline price (the fund) with streak and goal as the figures under it.
 function Quote({ streak, done, goal }) {
@@ -24,9 +22,9 @@ function Quote({ streak, done, goal }) {
       </div>
       <div className="mk-figures">
         <p>
-          <span className="sr-only">{`Streak: ${streak} ${streak === 1 ? 'day' : 'days'}`}</span>
+          <span className="sr-only">{`Streak: ${dayCount(streak)}`}</span>
           <span className="mk-label" aria-hidden="true">Streak</span>
-          <span className="mk-figure" aria-hidden="true">{`${streak} ${streak === 1 ? 'day' : 'days'}`}</span>
+          <span className="mk-figure" aria-hidden="true">{dayCount(streak)}</span>
         </p>
         <div role="img" aria-label={`Today’s goal: ${done} of ${goal} lessons done`}>
           <span className="mk-label">Today’s goal</span>
@@ -38,8 +36,7 @@ function Quote({ streak, done, goal }) {
 }
 
 function Listing({ world, status }) {
-  let detail = 'Coming soon'
-  if (status) detail = status.cleared ? 'boss beaten' : `${status.passed} of ${status.total} levels passed`
+  const detail = worldDetail(status)
   const body = (
     <>
       <span className="mk-ticker" aria-hidden="true">{`W${world.id}`}</span>
@@ -63,8 +60,8 @@ function Listing({ world, status }) {
 
 // The market's front page: the fund as the price, World 1 as the chart, worlds as listings.
 export default function Home() {
-  const { state } = useStore()
-  const { done, goal } = todayGoal(state)
+  const { state, store } = useStore()
+  const { done, goal } = todayGoal(state, store.today())
   const next = nextStep(state)
   const available = WORLDS.filter((w) => w.available)
   const statuses = new Map(available.map((w) => [w.id, worldStatus(state, w)]))
@@ -75,7 +72,7 @@ export default function Home() {
       <div className="mk-page">
         <header className="mk-masthead">
           <h1>AlphaLearn</h1>
-          <span className="mk-date">{today()}</span>
+          <span className="mk-date">{dateLine(store.now())}</span>
         </header>
         <Quote streak={state.days.streak} done={done} goal={goal} />
         <Link to={next.to} className="mk-cta">{next.label}</Link>

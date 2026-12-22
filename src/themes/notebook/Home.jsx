@@ -4,13 +4,10 @@ import { useStore } from '@/progress/StoreProvider.jsx'
 import { todayGoal } from '@/progress/store.js'
 import FundCounter from '@/play/FundCounter.jsx'
 import Notices from '@/play/Notices.jsx'
-import { nextStep, worldStatus } from '@/play/levelView.js'
+import { dayCount, nextStep, shortSpan, worldDetail, worldStatus } from '@/play/levelView.js'
 import Shell from './Shell.jsx'
 
 const RING = 2 * Math.PI * 22
-
-const shortSpan = ({ chapters }) =>
-  chapters.length === 1 ? `Ch ${chapters[0]}` : `Ch ${chapters[0]}–${chapters[chapters.length - 1]}`
 
 function Streak({ days }) {
   return (
@@ -18,7 +15,7 @@ function Streak({ days }) {
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8z" />
       </svg>
-      <span className="sr-only">{`Streak: ${days} ${days === 1 ? 'day' : 'days'}`}</span>
+      <span className="sr-only">{`Streak: ${dayCount(days)}`}</span>
       <span aria-hidden="true">{days}</span>
     </p>
   )
@@ -51,8 +48,7 @@ function Goal({ done, goal }) {
 }
 
 function WorldRow({ world, status, current }) {
-  let detail = 'Coming soon'
-  if (status) detail = status.cleared ? 'boss beaten' : `${status.passed} of ${status.total} levels passed`
+  const detail = worldDetail(status)
   let mark = ''
   if (status?.cleared) mark = 'cleared!'
   else if (current) mark = 'you are here'
@@ -79,8 +75,8 @@ function WorldRow({ world, status, current }) {
 
 // The notebook's world map.
 export default function Home() {
-  const { state } = useStore()
-  const { done, goal } = todayGoal(state)
+  const { state, store } = useStore()
+  const { done, goal } = todayGoal(state, store.today())
   const next = nextStep(state)
   const statuses = new Map(WORLDS.filter((w) => w.available).map((w) => [w.id, worldStatus(state, w)]))
   const currentId = WORLDS.find((w) => w.available && !statuses.get(w.id).cleared)?.id

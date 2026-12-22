@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { LEVELS } from '@/content/worlds/index.js'
 import { useStore } from '@/progress/StoreProvider.jsx'
 import { fund, levelStatus, todayGoal } from '@/progress/store.js'
 import { LABS } from '@/labs/index.js'
@@ -11,26 +10,16 @@ import OrderPuzzle from './activities/OrderPuzzle.jsx'
 import MatchPuzzle from './activities/MatchPuzzle.jsx'
 import SimTask from './activities/SimTask.jsx'
 import { formatMoney } from './format.js'
+import { CARD, HEADING, PRIMARY_LINK, earningOpensAfter, lessonInfo } from './playerParts.jsx'
 
 const ACTIVITIES = { mcq: Mcq, order: OrderPuzzle, match: MatchPuzzle, sim: SimTask }
 const headingOf = (activity) => activity.q ?? activity.prompt ?? activity.task
 
-// The looks colour every link, so button-styled links must force their text colour.
-const PRIMARY_LINK = '!text-primary-foreground'
-const CARD = 'rounded-md border-2 border-border bg-background p-3'
-const HEADING = 'text-2xl font-extrabold leading-tight [font-family:var(--font-heading,inherit)]'
-
-const levelOf = (lessonId) => LEVELS.find((level) => level.lessons.some((lesson) => lesson.id === lessonId))
-
-function lockedMessage(level) {
-  const previous = LEVELS[LEVELS.indexOf(level) - 1]
-  const after = previous.world === level.world ? previous.title : `the World ${previous.world} boss`
-  return `Earning opens after ${after}. Replay this lesson then to get paid.`
-}
+const lockedMessage = (level) => `Earning opens after ${earningOpensAfter(level.id)}. Replay this lesson then to get paid.`
 
 function Done({ lesson, result, level, closeTo, nextTo, headingRef }) {
-  const { state } = useStore()
-  const { done, goal, met } = todayGoal(state)
+  const { state, store } = useStore()
+  const { done, goal, met } = todayGoal(state, store.today())
   let note = ''
   if (!result.canEarn) note = lockedMessage(level)
   else if (result.paid === 0) note = 'Already paid for this lesson.'
@@ -78,7 +67,7 @@ function Done({ lesson, result, level, closeTo, nextTo, headingRef }) {
 
 function Lesson({ lesson, closeTo, nextTo, labs }) {
   const { store } = useStore()
-  const level = levelOf(lesson.id)
+  const { level, number } = lessonInfo(lesson.id)
   const count = lesson.activities.length
   const [step, setStep] = useState(-1) // -1 notes, 0..count-1 activities, count done
   const [solved, setSolved] = useState(false)
@@ -123,7 +112,6 @@ function Lesson({ lesson, closeTo, nextTo, labs }) {
 
   const activity = lesson.activities[step]
   const Activity = activity && ACTIVITIES[activity.type]
-  const number = level.lessons.findIndex((l) => l.id === lesson.id) + 1
   const progress = step + 1
 
   return (

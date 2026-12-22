@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createStore } from '@/progress/store.js'
-import { levelById, bossByWorld } from '@/content/worlds/index.js'
-import { nextStep } from './levelView.js'
+import { levelById, bossByWorld, worldById } from '@/content/worlds/index.js'
+import { nextStep, shortSpan, hasSim, bossLine, worldDetail, dayCount } from './levelView.js'
 
 function memoryStorage() {
   const m = new Map()
@@ -120,5 +120,34 @@ describe('nextStep follows the earning path', () => {
     for (const d of a.draw) s.answerTest('boss', 1, d.id, bank.find((q) => q.id === d.id).answer)
     s.finishTest('boss', 1)
     expect(nextStep(s.get())).toEqual({ to: '/world/1', label: 'World 1 cleared' })
+  })
+})
+
+describe('shared map wording', () => {
+  it('shortSpan names one chapter or a range', () => {
+    expect(shortSpan({ chapters: [4] })).toBe('Ch 4')
+    expect(shortSpan({ chapters: [1, 2, 3] })).toBe('Ch 1–3')
+  })
+
+  it('hasSim is true only for a level with a sim activity', () => {
+    const level = (types) => ({ lessons: [{ activities: types.map((type) => ({ type })) }] })
+    expect(hasSim(level(['mcq', 'sim']))).toBe(true)
+    expect(hasSim(level(['mcq', 'order']))).toBe(false)
+  })
+
+  it('bossLine states the questions, the pass mark and the pay', () => {
+    expect(bossLine(worldById(1))).toBe('10 mixed questions, 8 right to clear · pays $75,000')
+  })
+
+  it('worldDetail says coming soon, levels passed or boss beaten', () => {
+    expect(worldDetail(undefined)).toBe('Coming soon')
+    expect(worldDetail({ passed: 1, total: 3, cleared: false })).toBe('1 of 3 levels passed')
+    expect(worldDetail({ passed: 3, total: 3, cleared: true })).toBe('boss beaten')
+  })
+
+  it('dayCount says day or days', () => {
+    expect(dayCount(1)).toBe('1 day')
+    expect(dayCount(0)).toBe('0 days')
+    expect(dayCount(5)).toBe('5 days')
   })
 })

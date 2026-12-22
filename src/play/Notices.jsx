@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { useStore } from '@/progress/StoreProvider.jsx'
 import { CARD } from './playerParts.jsx'
 
-export const HONESTY_NOTE = 'Nothing here is a prize: copying answers only skips the learning.'
+const HONESTY_NOTE = 'Nothing here is a prize: copying answers only skips the learning.'
 
 // Home's notices: what settle() charged or froze while away (until dismissed), and the
 // honesty note until the first day is played. Every look's Home renders this.

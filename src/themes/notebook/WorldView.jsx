@@ -1,16 +1,11 @@
 import { Link } from 'react-router-dom'
 import { WORLDS } from '@/content/worlds/index.js'
-import { payout } from '@/game/money.js'
-import { PASS } from '@/game/tests.js'
 import { useStore } from '@/progress/StoreProvider.jsx'
 import { levelStatus } from '@/progress/store.js'
 import FundCounter from '@/play/FundCounter.jsx'
-import { formatMoney } from '@/play/format.js'
-import { chapterSpan, levelsOf, replayLine, worldStatus } from '@/play/levelView.js'
+import { bossLine, chapterSpan, hasSim, levelsOf, replayLine, worldStatus } from '@/play/levelView.js'
 import { bossLockReason, earningLockNote } from '@/play/playerParts.jsx'
 import Shell from './Shell.jsx'
-
-const hasSim = (level) => level.lessons.some((lesson) => lesson.activities.some((a) => a.type === 'sim'))
 
 function LevelRow({ level, status, lessons, current }) {
   return (
@@ -61,7 +56,6 @@ function LevelRow({ level, status, lessons, current }) {
 
 function Boss({ state, world }) {
   const { open, cleared } = worldStatus(state, world)
-  const { n, need } = PASS.boss
   const body = (
     <>
       <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -71,7 +65,7 @@ function Boss({ state, world }) {
       </svg>
       <span className="nb-row-text">
         <span className="nb-name">{`Boss: ${world.name}`}</span>
-        <span className="nb-sub">{`${n} mixed questions, ${need} right to clear · pays ${formatMoney(payout('boss', world.id))}`}</span>
+        <span className="nb-sub">{bossLine(world)}</span>
         {!open && <span className="nb-sub">{bossLockReason(state, world.id)}</span>}
         {cleared && <span className="nb-mark">cleared!</span>}
       </span>

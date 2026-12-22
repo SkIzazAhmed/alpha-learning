@@ -206,6 +206,9 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
     // The store's wall clock (ms), so players time things on the same clock it saves.
     now: () => now(),
 
+    // Today's local date key ('YYYY-MM-DD') by the store's clock.
+    today: () => today(),
+
     subscribe(fn) {
       if (listeners.size === 0 && canListen) window.addEventListener('storage', onStorage)
       listeners.add(fn)

@@ -3,7 +3,7 @@ import { LEVELS } from '@/content/worlds/index.js'
 import { levelStatus } from '@/progress/store.js'
 import FundCounter from './FundCounter.jsx'
 
-// Shared pieces of the test and trade-call players.
+// Shared pieces of the lesson, test and trade-call players.
 
 export const HEADING = 'text-2xl font-extrabold leading-tight [font-family:var(--font-heading,inherit)]'
 export const CARD = 'rounded-md border-2 border-border bg-background p-3'
@@ -55,13 +55,15 @@ export function bossLockReason(state, worldId) {
   return `Pass every level test in World ${worldId} first (${passed} of ${levels.length} passed).`
 }
 
-// The note on a level that cannot earn yet: notes and lessons stay open.
-export function earningLockNote(levelId) {
+// What a level that cannot earn yet waits for: the level before it, or the last world's boss.
+export function earningOpensAfter(levelId) {
   const level = LEVELS.find((l) => l.id === levelId)
   const previous = LEVELS[LEVELS.indexOf(level) - 1]
-  const after = previous.world === level.world ? previous.title : `the World ${previous.world} boss`
-  return `Notes open · earning opens after ${after}`
+  return previous.world === level.world ? previous.title : `the World ${previous.world} boss`
 }
+
+// The note on a level that cannot earn yet: notes and lessons stay open.
+export const earningLockNote = (levelId) => `Notes open · earning opens after ${earningOpensAfter(levelId)}`
 
 const LESSON_INFO = new Map(
   LEVELS.flatMap((level) => level.lessons.map((lesson, i) => [lesson.id, { lesson, level, number: i + 1 }])),

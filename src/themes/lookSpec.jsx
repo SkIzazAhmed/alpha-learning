@@ -16,10 +16,10 @@ function memoryStorage() {
   }
 }
 
-const wrap = (ui, storage = memoryStorage()) =>
+const wrap = (ui, storage = memoryStorage(), now = undefined) =>
   render(
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <StoreProvider storage={storage}>{ui}</StoreProvider>
+      <StoreProvider storage={storage} now={now}>{ui}</StoreProvider>
     </MemoryRouter>,
   )
 
@@ -57,6 +57,14 @@ export function describeLook(name, id, { look, Shell, tokensCss }) {
       unmount()
       wrap(<Suspense fallback={null}><look.WorldView world={worldById(2)} /></Suspense>)
       expect(await screen.findByText('Coming soon')).toBeInTheDocument()
+    })
+
+    it('Home counts today’s goal by the store’s clock, not the device date', async () => {
+      const now = () => new Date(2020, 0, 15, 10).getTime()
+      const storage = memoryStorage()
+      createStore(storage, { now }).completeLesson('w1-ch1-l1')
+      wrap(<Suspense fallback={null}><look.Home /></Suspense>, storage, now)
+      expect(await screen.findByRole('img', { name: 'Today’s goal: 1 of 2 lessons done' })).toBeInTheDocument()
     })
 
     it('WorldView says lessons read before their level could earn can still pay', async () => {
