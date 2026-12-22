@@ -3,7 +3,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { StoreProvider, useStore } from '@/progress/StoreProvider.jsx'
-import { fund } from '@/progress/store.js'
+import { createStore, fund } from '@/progress/store.js'
+import { makeCall } from '@/game/calls.js'
 import { levelById } from '@/content/worlds/index.js'
 import { LABS as CONTENT_LABS } from '@/content/validate.js'
 import { LABS, LAB_LOADERS } from '@/labs/index.js'
@@ -279,14 +280,33 @@ describe('FundCounter', () => {
     }
   })
 
-  it('plays one blip per increase when sound is on, and none for a spend', () => {
+  it('plays one blip per increase when sound is on', () => {
     renderIn(<FundCounter />)
     act(() => api.store.setSound(true))
     expect(playBlip).not.toHaveBeenCalled()
     earn()
     expect(playBlip).toHaveBeenCalledTimes(1)
-    act(() => api.store.startTest('level', 'w1-ch1'))
-    expect(playBlip).toHaveBeenCalledTimes(1)
+  })
+
+  it('neither animates nor plays a blip when the fund goes down', () => {
+    // All of level 1's lessons done, so its trade calls are open and a wrong one costs money.
+    const storage = memoryStorage()
+    const seeded = createStore(storage)
+    const level = levelById('w1-ch1')
+    level.lessons.forEach((lesson) => seeded.completeLesson(lesson.id))
+    seeded.setSound(true)
+
+    renderIn(<FundCounter />, storage)
+    const before = fund(api.state)
+    act(() => {
+      const { seed } = api.store.viewCall(level.id, 1)
+      api.store.answerCall(level.id, 1, !makeCall(level.calls[0], seed).profit)
+    })
+
+    expect(fund(api.state)).toBe(before - 2500)
+    expect(screen.getByRole('link')).toHaveTextContent(`$${(before - 2500).toLocaleString('en-US')}`)
+    expect(bills()).toBeNull()
+    expect(playBlip).not.toHaveBeenCalled()
   })
 
   it('skips the animation under reduced motion', () => {
