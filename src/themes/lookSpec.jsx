@@ -38,7 +38,7 @@ export function describeLook(name, id, { look, Shell, tokensCss }) {
       unmount()
     })
 
-    it('Home and WorldView load the shared basic screens', async () => {
+    it('Home and WorldView load their screens', async () => {
       const { unmount } = wrap(<Suspense fallback={null}><look.Home /></Suspense>)
       expect(await screen.findByRole('list', { name: 'Worlds' })).toBeInTheDocument()
       unmount()

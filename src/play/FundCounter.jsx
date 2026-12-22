@@ -33,7 +33,7 @@ export default function FundCounter() {
   return (
     <Link
       to="/shop"
-      className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border-2 border-border bg-background px-3 text-base font-bold"
+      className="fund-counter relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border-2 border-border bg-background px-3 text-base font-bold"
     >
       <span aria-live="polite" aria-atomic="true">
         <span className="sr-only">Fund </span>

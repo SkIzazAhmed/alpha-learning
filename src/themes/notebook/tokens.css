@@ -100,8 +100,7 @@ html[data-look='notebook'] code {
   border-radius: 3px;
 }
 
-/* ---------- Home ---------- */
-html[data-look='notebook'] .nb-home,
+/* ---------- Titled pages (Shell) ---------- */
 html[data-look='notebook'] .nb-station {
   position: relative;
   z-index: 1;
@@ -111,155 +110,9 @@ html[data-look='notebook'] .nb-station {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  font-family: var(--font-body);
-  padding-left: 60px;
-}
-html[data-look='notebook'] .nb-home {
-  padding: 32px 22px 28px 60px;
-}
-html[data-look='notebook'] .nb-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-}
-html[data-look='notebook'] .nb-head h1 {
-  margin: 0;
-  font-size: 40px;
-  font-weight: 800;
-  line-height: 1.05;
-  color: var(--ink-deep);
-}
-html[data-look='notebook'] .nb-sub {
-  margin: 4px 0 0;
-  font-family: var(--font-hand);
-  font-size: 24px;
-  color: var(--pen);
-}
-html[data-look='notebook'] .nb-stamp {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  border: 2.5px solid var(--red);
-  border-radius: 50%;
-  padding: 10px 12px;
-  transform: rotate(-6deg);
-  text-align: center;
-  color: var(--red-text);
-  font-family: var(--font-hand);
-  line-height: 1;
-  background: #ffffff;
-}
-html[data-look='notebook'] .nb-stamp-num {
-  font-size: 30px;
-  font-weight: 700;
-}
-html[data-look='notebook'] .nb-stamp-of {
-  font-size: 18px;
-}
-html[data-look='notebook'] .nb-contents-h {
-  margin: 6px 0 -8px;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--ink-muted);
-}
-html[data-look='notebook'] .nb-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-html[data-look='notebook'] .nb-list li {
-  margin: 0;
-  background: #ffffff;
-}
-html[data-look='notebook'] .nb-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 64px;
-  border-bottom: 1.5px solid var(--rule);
-}
-html[data-look='notebook'] .nb-box {
-  flex: none;
-  color: var(--ink);
-}
-html[data-look='notebook'] .nb-title {
-  flex: 1;
-  font-size: 18px;
-  font-weight: 600;
-}
-html[data-look='notebook'] .nb-page {
-  font-size: 14px;
-  color: var(--ink-muted);
-}
-html[data-look='notebook'] .nb-row.is-done .nb-title {
-  text-decoration: line-through;
-  text-decoration-color: rgba(229, 72, 77, 0.6);
-  text-decoration-thickness: 2px;
-}
-html[data-look='notebook'] .nb-row.is-next .nb-title {
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--ink-deep);
-}
-html[data-look='notebook'] .nb-row:hover .nb-title {
-  text-decoration: underline;
-}
-html[data-look='notebook'] .nb-row.is-done:hover .nb-title {
-  text-decoration: line-through underline;
-}
-html[data-look='notebook'] .nb-note {
-  margin: 0;
-  padding: 4px 0 8px 52px;
-  font-family: var(--font-hand);
-  font-size: 24px;
-  line-height: 1.1;
-  color: var(--red-text);
-  transform: rotate(-3deg);
-  transform-origin: left center;
-  border-bottom: 1.5px solid var(--rule);
-}
-html[data-look='notebook'] .nb-cta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 56px;
-  margin-top: auto;
-  padding: 8px 16px;
-  border-radius: 6px;
-  background: var(--ink);
-  color: #ffffff !important;
-  font-size: 18px;
-  font-weight: 800;
-  text-align: center;
-}
-html[data-look='notebook'] .nb-cta:hover {
-  background: #0b1650;
-}
-html[data-look='notebook'] .nb-foot {
-  margin: 0;
-  font-size: 14px;
-  color: var(--ink-muted);
-  background: #ffffff;
-}
-html[data-look='notebook'] .nb-settings {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  font-size: 16px;
-  font-weight: 600;
-  text-decoration: underline !important;
-  align-self: flex-start;
-}
-
-/* ---------- Station shell ---------- */
-html[data-look='notebook'] .nb-station {
-  padding: 18px 20px 32px 60px;
   gap: 16px;
+  font-family: var(--font-body);
+  padding: 18px 20px 32px 60px;
 }
 html[data-look='notebook'] .nb-back {
   display: flex;
@@ -268,12 +121,6 @@ html[data-look='notebook'] .nb-back {
   min-height: 44px;
   font-weight: 600;
   font-size: 16px;
-}
-html[data-look='notebook'] .nb-where {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink-muted);
 }
 html[data-look='notebook'] .nb-station h1 {
   margin: 2px 0 0;
@@ -316,39 +163,334 @@ html[data-look='notebook'] .nb-station-body [role='slider'] {
   background: #ffffff;
   border: 3px solid var(--ink);
 }
-html[data-look='notebook'] .nb-pager {
-  display: flex;
-  gap: 10px;
-  margin-top: 8px;
+
+/* The fund is a green pill. */
+html[data-look='notebook'] a.fund-counter {
+  border: 0;
+  border-radius: 22px;
+  padding: 0 14px;
+  background: var(--good);
+  color: #ffffff;
+  font-weight: 800;
 }
-html[data-look='notebook'] .nb-prev,
-html[data-look='notebook'] .nb-next {
-  flex: 1;
+
+/* ---------- Home and world pages ---------- */
+/* .nb-play already pads 44px for the margin line; 16px more puts content at 60px. */
+html[data-look='notebook'] .nb-page {
+  box-sizing: border-box;
+  margin: 0 auto;
+  max-width: 596px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px 24px 16px;
+}
+html[data-look='notebook'] .nb-page :is(h1, h2, p) {
+  margin: 0;
+}
+html[data-look='notebook'] .nb-page h1 {
+  color: var(--ink-deep);
+  font-weight: 800;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+html[data-look='notebook'] .nb-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+html[data-look='notebook'] .nb-page h1.nb-brand {
+  font-size: 22px;
+}
+html[data-look='notebook'] .nb-top-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+html[data-look='notebook'] .nb-streak {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #c2410c;
+}
+html[data-look='notebook'] .nb-title p {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+html[data-look='notebook'] .nb-title h1 {
+  margin-top: 2px;
+  font-size: 34px;
+}
+html[data-look='notebook'] .nb-page h2.nb-heading {
+  margin-top: 4px;
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--ink-deep);
+}
+html[data-look='notebook'] .nb-card {
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #ffffff;
+  padding: 12px 14px;
+  box-shadow: 4px 4px 0 rgba(22, 41, 122, 0.18);
+}
+html[data-look='notebook'] .nb-goal {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+html[data-look='notebook'] .nb-goal svg {
+  flex: none;
+}
+html[data-look='notebook'] .nb-goal text {
+  fill: var(--ink-deep);
+  font-size: 16px;
+  font-weight: 800;
+}
+html[data-look='notebook'] .nb-page .nb-goal h2 {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink-deep);
+}
+html[data-look='notebook'] .nb-goal p {
+  color: var(--ink-muted);
+}
+html[data-look='notebook'] .nb-page a.nb-cta {
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 52px;
-  padding: 6px 10px;
+  padding: 8px 16px;
   border-radius: 6px;
-  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: #ffffff;
   font-weight: 800;
   text-align: center;
-  background: #ffffff;
 }
-html[data-look='notebook'] .nb-next {
-  background: var(--ink);
-  color: #ffffff !important;
-}
-html[data-look='notebook'] .nb-prev:hover {
-  background: var(--paper);
-}
-html[data-look='notebook'] .nb-next:hover {
+html[data-look='notebook'] .nb-page a.nb-cta:hover {
   background: #0b1650;
 }
 
+/* World and level rows. */
+html[data-look='notebook'] .nb-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+html[data-look='notebook'] .nb-worlds {
+  gap: 10px;
+}
+html[data-look='notebook'] .nb-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 2px solid rgba(22, 41, 122, 0.35);
+  border-radius: 6px;
+  background: #ffffff;
+}
+html[data-look='notebook'] .nb-world {
+  min-height: 64px;
+  gap: 12px;
+  padding: 8px 12px;
+}
+html[data-look='notebook'] .nb-row.is-now {
+  border-color: var(--ink);
+  background: var(--paper);
+}
+html[data-look='notebook'] .nb-row.is-locked {
+  border-style: dashed;
+}
+html[data-look='notebook'] a.nb-row:hover,
+html[data-look='notebook'] a.nb-boss:hover {
+  border-color: var(--ink);
+}
+html[data-look='notebook'] a.nb-row:hover .nb-name,
+html[data-look='notebook'] a.nb-boss:hover .nb-name {
+  text-decoration: underline;
+}
+html[data-look='notebook'] .nb-row svg,
+html[data-look='notebook'] .nb-boss svg {
+  flex: none;
+}
+html[data-look='notebook'] .nb-row-text {
+  flex: 1;
+  min-width: 0;
+}
+html[data-look='notebook'] .nb-name,
+html[data-look='notebook'] .nb-sub {
+  display: block;
+  line-height: 1.3;
+}
+html[data-look='notebook'] .nb-name {
+  font-weight: 800;
+  color: var(--ink-deep);
+}
+html[data-look='notebook'] .nb-sub {
+  color: var(--ink-muted);
+}
+html[data-look='notebook'] .nb-num {
+  flex: none;
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #ffffff;
+  font-weight: 800;
+}
+html[data-look='notebook'] .nb-num.is-done {
+  background: var(--ink);
+  color: #ffffff;
+}
+html[data-look='notebook'] .nb-mark {
+  flex: none;
+  font-family: var(--font-hand);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--red-text);
+}
+html[data-look='notebook'] .nb-ch {
+  width: 30px;
+  flex: none;
+  font-weight: 800;
+  color: var(--ink-muted);
+}
+html[data-look='notebook'] .nb-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 14px;
+  margin-top: 4px;
+}
+html[data-look='notebook'] .nb-dots {
+  display: flex;
+  gap: 4px;
+}
+html[data-look='notebook'] .nb-dots span {
+  width: 18px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(22, 41, 122, 0.18);
+}
+html[data-look='notebook'] .nb-dots span.is-done {
+  background: var(--ink);
+}
+html[data-look='notebook'] .nb-sim {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1.5px solid rgba(22, 41, 122, 0.4);
+  border-radius: 4px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
 
-/* Selected: solid ink border, tinted paper and a leading dot, never colour alone. */
-/* Right answer (locked after a right pick) and wrong pick (still open). */
+html[data-look='notebook'] .nb-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+html[data-look='notebook'] .nb-side:empty {
+  display: none;
+}
+/* Very narrow phones: the sim tag and lock drop under the level's name. */
+@media (max-width: 359px) {
+  html[data-look='notebook'] .nb-level {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  html[data-look='notebook'] .nb-level .nb-row-text {
+    flex-basis: calc(100% - 40px);
+  }
+  html[data-look='notebook'] .nb-side {
+    flex-direction: row;
+    align-items: center;
+    margin-left: 40px;
+  }
+}
+
+/* Boss card, shop and settings sit at the foot of the page. */
+html[data-look='notebook'] .nb-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+html[data-look='notebook'] .nb-boss {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 2px dashed var(--red);
+  border-radius: 6px;
+  background: #fff5f5;
+}
+html[data-look='notebook'] .nb-boss > svg {
+  color: var(--red);
+}
+html[data-look='notebook'] .nb-page a.nb-shop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 2px solid var(--good);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--good);
+  font-weight: 800;
+  text-align: center;
+}
+html[data-look='notebook'] .nb-page a.nb-shop svg {
+  flex: none;
+}
+html[data-look='notebook'] .nb-settings {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  font-weight: 600;
+}
+html[data-look='notebook'] a.nb-settings {
+  text-decoration: underline;
+}
+/* Narrow phones: the handwritten mark drops under the world's name. */
+@media (max-width: 420px) {
+  html[data-look='notebook'] .nb-world {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  html[data-look='notebook'] .nb-world .nb-row-text {
+    flex-basis: calc(100% - 46px);
+  }
+  html[data-look='notebook'] .nb-world .nb-mark {
+    margin-left: 46px;
+  }
+}
 
 /* ---------- Player pages ---------- */
 /* The player draws its own header; keep it clear of the red margin line at 44px. */

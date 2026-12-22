@@ -3,10 +3,9 @@ import PickerTile from './PickerTile.jsx'
 // Tokens load eagerly so the saved look paints with the first frame.
 import './tokens.css'
 
-// Screens load on demand, only for the chosen look. Home and WorldView are the shared
-// basic screens until this look gets its own.
-const Home = lazy(() => import('@/play/BasicHome.jsx'))
-const WorldView = lazy(() => import('@/play/BasicWorld.jsx'))
+// Screens load on demand, only for the chosen look.
+const Home = lazy(() => import('./Home.jsx'))
+const WorldView = lazy(() => import('./WorldView.jsx'))
 const Shell = lazy(() => import('./Shell.jsx'))
 
 // Fonts load on demand, only once this look is chosen. Latin subset only.
