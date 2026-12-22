@@ -64,7 +64,7 @@ export function parseSaved(raw) {
       streak: Number.isInteger(days.streak) && days.streak >= 0 ? days.streak : 0,
       played: obj(days.played),
     },
-    notices: Array.isArray(data.notices) ? data.notices.filter((n) => isObject(n) && typeof n.id === 'string') : [],
+    notices: tidyNotices(Array.isArray(data.notices) ? data.notices.filter((n) => isObject(n) && typeof n.id === 'string' && typeof n.text === 'string') : []),
   }
 }
 
@@ -117,13 +117,20 @@ function mergeDays(a, b) {
   }
 }
 
-function mergeNotices(a, b) {
+// Dismissed notices kept (the latest ones), so another tab's copy cannot bring them back.
+export const KEEP_DISMISSED = 10
+
+// One notice per id (dismissed if either copy is), in first-seen order, with only the
+// latest KEEP_DISMISSED dismissed ones kept.
+export function tidyNotices(...lists) {
   const byId = new Map()
-  for (const n of [...a, ...b]) {
+  for (const n of lists.flat()) {
     const seen = byId.get(n.id)
     byId.set(n.id, seen ? { ...seen, dismissed: seen.dismissed || n.dismissed || undefined } : n)
   }
-  return [...byId.values()].map(({ dismissed, ...n }) => (dismissed ? { ...n, dismissed } : n))
+  const all = [...byId.values()].map(({ dismissed, ...n }) => (dismissed ? { ...n, dismissed } : n))
+  let drop = all.filter((n) => n.dismissed).length - KEEP_DISMISSED
+  return all.filter((n) => !(n.dismissed && drop-- > 0))
 }
 
 // Progress only grows, so two copies combine by union. `mine` keeps its settings.
@@ -140,6 +147,6 @@ export function merge(disk, mine) {
     bosses: mergeMaps(disk.bosses, mine.bosses, pickRecord),
     ledger: mergeLedgers(disk.ledger, mine.ledger),
     days: mergeDays(disk.days, mine.days),
-    notices: mergeNotices(disk.notices, mine.notices),
+    notices: tidyNotices(disk.notices, mine.notices),
   }
 }

@@ -9,7 +9,7 @@ import { makeCall } from '@/game/calls.js'
 import { canEarn, bossOpen, levelPartsOpen } from '@/game/unlock.js'
 import { rng } from '@/sim/random.js'
 import { LEVELS, levelById, worldById, bossByWorld } from '@/content/worlds/index.js'
-import { STORAGE_KEY, defaultState, parseSaved, merge } from './state.js'
+import { STORAGE_KEY, defaultState, parseSaved, merge, tidyNotices } from './state.js'
 import { view, inventory } from './selectors.js'
 
 export { STORAGE_KEY } from './state.js'
@@ -61,8 +61,10 @@ function settleState(state, today) {
     parts.push(`Running costs: ${plural(r.entries.length, 'day')} missed, −${money(charged)}.`)
   }
   if (r.frozen.length) parts.push(`${plural(r.frozen.length, 'streak freeze')} used.`)
-  const notices = parts.length ? [...state.notices, { id: `settle:${today}`, text: parts.join(' ') }] : state.notices
   const { settledThrough, streak, coveredThrough } = r
+  // Named by the last day settled, which only moves forward, so each settle has its own id.
+  const id = `settle:${settledThrough}`
+  const notices = parts.length ? [...state.notices.filter((n) => n.id !== id), { id, text: parts.join(' ') }] : state.notices
   return { ...state, ledger: next, notices, days: { ...days, settledThrough, streak, coveredThrough } }
 }
 
@@ -406,7 +408,7 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
     dismissNotice(id) {
       run((s) => {
         if (!s.notices.some((n) => n.id === id && !n.dismissed)) return [s]
-        return [{ ...s, notices: s.notices.map((n) => (n.id === id ? { ...n, dismissed: true } : n)) }]
+        return [{ ...s, notices: tidyNotices(s.notices.map((n) => (n.id === id ? { ...n, dismissed: true } : n))) }]
       })
     },
   }

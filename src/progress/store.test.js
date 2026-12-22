@@ -156,6 +156,43 @@ describe('lessons', () => {
 })
 
 describe('days and running costs', () => {
+  it('a clock years ahead settles in bounded steps, each with its own notice', () => {
+    const c = clock()
+    const s = createStore(memoryStorage(), { now: c.now })
+    s.completeLesson('w1-ch1-l2')
+    c.days(3650)
+    s.settle()
+    const runs = () => ids(s.get()).filter((id) => id.startsWith('run:'))
+    expect(runs().length).toBeGreaterThanOrEqual(399)
+    expect(runs().length).toBeLessThanOrEqual(400)
+    for (let i = 0; i < 20; i++) s.settle()
+    expect(runs()).toHaveLength(3649)
+    expect(new Set(runs()).size).toBe(3649)
+    const noticeIds = s.get().notices.map((n) => n.id)
+    expect(new Set(noticeIds).size).toBe(noticeIds.length)
+    const count = noticeIds.length
+    s.settle()
+    expect(s.get().notices).toHaveLength(count)
+  })
+
+  it('never keeps two notices with the same id, and keeps only the latest 10 dismissed ones', () => {
+    const storage = memoryStorage()
+    const blank = createStore(storage).get()
+    const notices = [
+      ...Array.from({ length: 15 }, (_, i) => ({ id: `settle:old${i}`, text: `old ${i}`, dismissed: true })),
+      { id: 'settle:open', text: 'open' },
+      { id: 'settle:open', text: 'open again' },
+      { id: 'settle:new', text: 'new' },
+    ]
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...blank, notices }))
+    const s = createStore(storage)
+    expect(s.get().notices.filter((n) => n.id === 'settle:open')).toHaveLength(1)
+    s.dismissNotice('settle:new')
+    const kept = s.get().notices
+    expect(kept.filter((n) => n.dismissed).map((n) => n.id)).toEqual([...Array.from({ length: 9 }, (_, i) => `settle:old${i + 6}`), 'settle:new'])
+    expect(kept.filter((n) => !n.dismissed).map((n) => n.id)).toEqual(['settle:open'])
+  })
+
   it('charges 2% per missed day, day by day, and notes it', () => {
     const c = clock()
     const s = createStore(memoryStorage(), { now: c.now })
