@@ -43,3 +43,43 @@
     outline: none;
   }
 }
+
+/* Fund counter: three bills drop into the number. Not rendered under reduced motion. */
+.fund-bills {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.fund-bills > span {
+  position: absolute;
+  left: 20%;
+  top: 0;
+  width: 22px;
+  height: 12px;
+  border: 2px solid var(--good, #14693f);
+  border-radius: 2px;
+  background: var(--good-bg, #e3f4ea);
+  opacity: 0;
+  animation: fund-bill 0.6s ease-in forwards;
+}
+.fund-bills > span:nth-child(2) {
+  left: 45%;
+  animation-delay: 0.12s;
+}
+.fund-bills > span:nth-child(3) {
+  left: 68%;
+  animation-delay: 0.24s;
+}
+@keyframes fund-bill {
+  0% {
+    opacity: 0;
+    transform: translateY(-36px) rotate(-18deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(14px) rotate(0) scale(0.6);
+  }
+}
