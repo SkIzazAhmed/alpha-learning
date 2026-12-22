@@ -16,13 +16,17 @@ const OFF = {
   loading: false,
   status: 'saved',
   isAdmin: false,
+  adminCheck: 'done',
+  recheckAdmin: () => {},
+  remote: null,
   signIn: async () => {},
   signOut: async () => 'done',
 }
 
 const AccountContext = createContext(OFF)
 
-// { mode: 'off' | 'on', user, loading, signIn, signOut(force?) -> 'done' | 'unsaved', status, isAdmin }
+// { mode: 'off' | 'on', user, loading, signIn, signOut(force?) -> 'done' | 'unsaved', status, isAdmin,
+//   adminCheck: 'pending' | 'offline' | 'done', recheckAdmin, remote }
 export const useAccount = () => useContext(AccountContext)
 
 function memoryStorage() {
@@ -95,7 +99,8 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
   const [remote, setRemote] = useState(given ?? null)
   const [user, setUser] = useState(undefined) // undefined until the session is known
   // The admin answer belongs to the account it was asked for, so it never carries over a switch.
-  const [admin, setAdmin] = useState({ id: null, yes: false })
+  const [admin, setAdmin] = useState({ id: null, yes: false, offline: false })
+  const [adminAttempt, setAdminAttempt] = useState(0)
   const [loadFailed, setLoadFailed] = useState(false)
   const [attempt, setAttempt] = useState(0) // loads tried again after a failure
 
@@ -146,6 +151,7 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
 
   const userId = user?.id ?? null
   const isAdmin = !!userId && admin.id === userId && admin.yes
+  const adminCheck = admin.id !== userId ? 'pending' : admin.offline ? 'offline' : 'done'
 
   // However the session ended or changed (another tab, an expired refresh, a different player),
   // the previous account's progress leaves this browser. This runs after the old account's
@@ -168,13 +174,18 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
     if (!remote || !userId) return undefined
     let live = true
     remote.isAdmin().then(
-      (yes) => live && setAdmin({ id: userId, yes: yes === true }),
-      () => live && setAdmin({ id: userId, yes: false }),
+      (yes) => live && setAdmin({ id: userId, yes: yes === true, offline: false }),
+      (error) => live && setAdmin({ id: userId, yes: false, offline: !!error?.offline }),
     )
     return () => {
       live = false
     }
-  }, [remote, userId])
+  }, [remote, userId, adminAttempt])
+
+  const recheckAdmin = useCallback(() => {
+    setAdmin({ id: null, yes: false, offline: false })
+    setAdminAttempt((n) => n + 1)
+  }, [])
 
   const signIn = useCallback(() => remote.signIn(), [remote])
   const signedOut = useCallback(() => setUser(null), [])
@@ -216,7 +227,7 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
 
   return (
     <StoreProvider key={user.id} storage={storage} now={now} storageKey={`${STORAGE_KEY}:${user.id}`} settleOnMount={false}>
-      <SignedIn remote={remote} user={user} storage={storage} isAdmin={isAdmin} signIn={signIn} onSignedOut={signedOut}>
+      <SignedIn remote={remote} user={user} storage={storage} isAdmin={isAdmin} adminCheck={adminCheck} recheckAdmin={recheckAdmin} signIn={signIn} onSignedOut={signedOut}>
         {children}
       </SignedIn>
     </StoreProvider>
@@ -243,7 +254,7 @@ function LoadFailed({ retried, onRetry }) {
   )
 }
 
-function SignedIn({ remote, user, storage, isAdmin, signIn, onSignedOut, children }) {
+function SignedIn({ remote, user, storage, isAdmin, adminCheck, recheckAdmin, signIn, onSignedOut, children }) {
   const { store } = useStore()
   const syncRef = useRef(null)
   const [status, setStatus] = useState('saved')
@@ -290,8 +301,8 @@ function SignedIn({ remote, user, storage, isAdmin, signIn, onSignedOut, childre
   )
 
   const value = useMemo(
-    () => ({ mode: 'on', user, loading: false, signIn, signOut, status, isAdmin }),
-    [user, signIn, signOut, status, isAdmin],
+    () => ({ mode: 'on', user, loading: false, signIn, signOut, status, isAdmin, adminCheck, recheckAdmin, remote }),
+    [user, signIn, signOut, status, isAdmin, adminCheck, recheckAdmin, remote],
   )
 
   return (

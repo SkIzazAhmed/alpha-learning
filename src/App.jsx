@@ -10,6 +10,7 @@ import Test from '@/routes/Test.jsx'
 import Boss from '@/routes/Boss.jsx'
 import Shop from '@/routes/Shop.jsx'
 import Settings from '@/routes/Settings.jsx'
+import Admin from '@/routes/Admin.jsx'
 import RouteChange from '@/routes/RouteChange.jsx'
 
 // remote: the accounts backend; left out, it comes from the build's settings (none: R1, no sign-in).
@@ -28,6 +29,7 @@ export default function App({ storage, now, remote }) {
           <Route path="/lesson/:id" element={<Lesson />} />
           <Route path="/shop" element={<Shop />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/admin" element={<Admin />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ThemeProvider>
