@@ -55,7 +55,10 @@ describe('scope Home', () => {
     expect(within(worlds).getByRole('link', { name: /World 1.*Getting started/ })).toHaveTextContent('Live')
     expect(screen.getByRole('link', { name: 'Shop: streak freezes, hints, looks' })).toHaveAttribute('href', '/shop')
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
-    expect(screen.getByRole('link', { name: /^Continue:/ })).toBeInTheDocument()
+    const cta = screen.getByRole('link', { name: /^Continue:/ })
+    expect(cta.compareDocumentPosition(worlds) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(worlds).getAllByText(/^W[1-5]$/).map((el) => el.textContent)).toEqual(['W1', 'W2', 'W3', 'W4', 'W5'])
+    expect(within(worlds).queryByText(/^CH /)).toBeNull()
     expect(screen.getByText(/Nothing here is a prize/)).toBeInTheDocument()
   })
 

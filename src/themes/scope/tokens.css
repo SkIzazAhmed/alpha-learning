@@ -349,7 +349,7 @@ html[data-look='scope'] .scope-boss {
   --ch: var(--bad);
 }
 
-/* Continue, shop and settings sit at the foot of the page. */
+/* Shop and settings sit at the foot of the page. */
 html[data-look='scope'] .scope-bottom {
   margin-top: auto;
   display: flex;

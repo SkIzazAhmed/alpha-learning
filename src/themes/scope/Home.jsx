@@ -63,7 +63,7 @@ function Channel({ world, status, share, live }) {
   const body = (
     <>
       <span className="scope-line">
-        <span className="scope-ch" aria-hidden="true">{`CH ${world.id}`}</span>
+        <span className="scope-ch" aria-hidden="true">{`W${world.id}`}</span>
         <span className="scope-name">
           <span className="sr-only">{`World ${world.id}: `}</span>
           {world.name}
@@ -98,6 +98,7 @@ export default function Home() {
           <p>Find the signal in the noise.</p>
         </header>
         <Readouts streak={state.days.streak} done={done} goal={goal} />
+        <Link to={next.to} className="scope-cta">{next.label}</Link>
         <p className="scope-hint">{goalLine(goal - done)}</p>
         <Notices />
         <h2>Your worlds</h2>
@@ -114,7 +115,6 @@ export default function Home() {
           ))}
         </ul>
         <div className="scope-bottom">
-          <Link to={next.to} className="scope-cta">{next.label}</Link>
           <Link to="/shop" className="scope-shop">Shop: streak freezes, hints, looks</Link>
           <Link to="/settings" className="scope-settings">Settings</Link>
         </div>
