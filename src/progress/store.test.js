@@ -68,6 +68,22 @@ describe('store basics', () => {
     expect(createStore(storage).get()).toMatchObject({ version: 1, theme: 'notebook', ledger: [] })
   })
 
+  it('a reset is not undone by another tab that saves its older progress', () => {
+    const c = clock()
+    const storage = memoryStorage()
+    const a = createStore(storage, { now: c.now })
+    const b = createStore(storage, { now: c.now })
+    a.completeLesson('w1-ch1-l1')
+    b.completeLesson('w1-ch1-l2') // b now holds both lessons in memory
+    c.add(1000)
+    a.reset()
+    // b never saw the storage event: its next action must start from the reset, not union with it.
+    b.completeLesson('w1-ch1-l3')
+    expect(Object.keys(b.get().lessons)).toEqual(['w1-ch1-l3'])
+    expect(ids(b.get()).some((id) => id.includes('w1-ch1-l1') || id.includes('w1-ch1-l2'))).toBe(false)
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)).lessons).toEqual({ 'w1-ch1-l3': true })
+  })
+
   it('reset keeps theme, looks and sound and clears the rest', () => {
     const storage = storageWithLedger([{ id: 'seed', kind: 'seed', amount: 200000, seq: 0 }])
     const s = createStore(storage)

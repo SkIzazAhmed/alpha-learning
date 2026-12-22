@@ -27,6 +27,7 @@ export const defaultState = ({ theme = 'notebook', looks = { notebook: true }, s
   ledger: [],
   days: emptyDays(),
   notices: [], // { id, text, dismissed? }
+  resetAt: 0, // when progress was last reset (ms); merge never mixes progress from before it
 })
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -64,6 +65,7 @@ export function parseSaved(raw) {
       streak: Number.isInteger(days.streak) && days.streak >= 0 ? days.streak : 0,
       played: obj(days.played),
     },
+    resetAt: Number.isFinite(data.resetAt) && data.resetAt > 0 ? data.resetAt : 0,
     notices: tidyNotices(Array.isArray(data.notices) ? data.notices.filter((n) => isObject(n) && typeof n.id === 'string' && typeof n.text === 'string') : []),
   }
 }
@@ -134,7 +136,12 @@ export function tidyNotices(...lists) {
 }
 
 // Progress only grows, so two copies combine by union. `mine` keeps its settings.
+// A copy from before the other's reset is dropped whole, so a stale tab cannot undo a reset.
 export function merge(disk, mine) {
+  const diskReset = disk.resetAt ?? 0
+  const mineReset = mine.resetAt ?? 0
+  if (diskReset > mineReset) return disk
+  if (mineReset > diskReset) return mine
   return {
     version: VERSION,
     theme: mine.theme,
@@ -148,5 +155,6 @@ export function merge(disk, mine) {
     ledger: mergeLedgers(disk.ledger, mine.ledger),
     days: mergeDays(disk.days, mine.days),
     notices: tidyNotices(disk.notices, mine.notices),
+    resetAt: mineReset,
   }
 }

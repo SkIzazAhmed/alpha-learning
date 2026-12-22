@@ -4,6 +4,16 @@ import { defaultState, merge, parseSaved } from './state.js'
 const entry = (id, amount, seq) => ({ id, kind: id.split(':')[0], amount, seq })
 
 describe('merge', () => {
+  it('takes the side reset more recently whole, and unions sides reset at the same time', () => {
+    const old = { ...defaultState(), lessons: { x: true }, ledger: [entry('lesson:x', 1000, 0)], resetAt: 0 }
+    const fresh = { ...defaultState(), lessons: { y: true }, resetAt: 50 }
+    expect(merge(fresh, old).lessons).toEqual({ y: true })
+    expect(merge(old, fresh).lessons).toEqual({ y: true })
+    expect(merge(old, fresh).ledger).toEqual([])
+    expect(merge(fresh, { ...fresh, lessons: { z: true } }).lessons).toEqual({ y: true, z: true })
+    expect(merge(fresh, old).resetAt).toBe(50)
+  })
+
   it('unions ledgers by id so a run, retake or call is never counted twice', () => {
     const a = { ...defaultState(), ledger: [entry('run:2026-12-02', -200, 3), entry('retake:w1-ch1:2', -1000, 4)] }
     const b = { ...defaultState(), ledger: [entry('run:2026-12-02', -200, 5), entry('call:w1-ch1:1', -2500, 6), entry('retake:w1-ch1:2', -1000, 7)] }
