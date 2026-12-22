@@ -153,6 +153,10 @@ describe('routes', () => {
     const { unmount } = renderAt('/shop', storage)
     await screen.findByRole('heading', { level: 1, name: 'Shop' })
     fireEvent.click(screen.getByRole('button', { name: 'Buy Look: Market page for $100,000' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Buy Look: Market page for $100,000?' })
+    expect(within(dialog).getByText(/cannot be undone/)).toBeInTheDocument()
+    expect(saved(storage).looks.market).toBeUndefined()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Buy' }))
     expect(saved(storage).looks.market).toBe(true)
     expect(screen.getByRole('button', { name: 'Use Look: Market page' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Buy Look: Signal scope for $100,000' })).toBeDisabled()
@@ -164,6 +168,18 @@ describe('routes', () => {
     fireEvent.click(within(looks).getByRole('radio', { name: 'Market page' }))
     expect(document.documentElement.dataset.look).toBe('market')
     expect(saved(storage).theme).toBe('market')
+  })
+
+  it('buying a look asks first, and Cancel spends nothing', async () => {
+    const storage = withFund(100000)
+    renderAt('/shop', storage)
+    await screen.findByRole('heading', { level: 1, name: 'Shop' })
+    fireEvent.click(screen.getByRole('button', { name: 'Buy Look: Signal scope for $100,000' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Buy Look: Signal scope for $100,000?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(saved(storage).looks.scope).toBeUndefined()
+    expect(saved(storage).ledger.filter((e) => e.kind === 'buy')).toEqual([])
   })
 
   it('an owned look can be put to use from the shop', async () => {

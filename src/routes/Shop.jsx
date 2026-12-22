@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog.jsx'
 import { MAX_FREEZES, PRICES } from '@/game/money.js'
 import { useStore } from '@/progress/StoreProvider.jsx'
 import { fund, inventory } from '@/progress/store.js'
@@ -30,6 +31,7 @@ export default function Shop() {
   const { Shell } = useTheme()
   const { state, store } = useStore()
   const [message, setMessage] = useState('')
+  const [asking, setAsking] = useState(null) // the look waiting for a yes: { item, name, price }
   const cash = fund(state)
   const { freezes, hints } = inventory(state)
 
@@ -37,13 +39,15 @@ export default function Shop() {
     setMessage(store.buy(item) ? `Bought: ${name}.` : `Could not buy ${name}.`)
   }
 
+  // Looks are the big purchases and cannot be undone, so they ask first.
   function buyButton(item, name, price, blocked = false) {
+    const ask = item.startsWith('look:')
     return (
       <Button
         className={BUTTON}
         disabled={blocked || cash < price}
         aria-label={`Buy ${name} for ${formatMoney(price)}`}
-        onClick={() => buy(item, name)}
+        onClick={() => (ask ? setAsking({ item, name, price }) : buy(item, name))}
       >
         {formatMoney(price)}
       </Button>
@@ -93,6 +97,31 @@ export default function Shop() {
             })}
           </ul>
           <p aria-live="polite" className="text-base">{message}</p>
+
+          <Dialog open={asking !== null} onOpenChange={(open) => !open && setAsking(null)}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{asking && `Buy ${asking.name} for ${formatMoney(asking.price)}?`}</DialogTitle>
+                <DialogDescription>
+                  {asking && `It comes out of your fund, leaving ${formatMoney(Math.max(0, cash - asking.price))}. Purchases cannot be undone.`}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button variant="outline" className="min-h-11" onClick={() => setAsking(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  className="min-h-11"
+                  onClick={() => {
+                    buy(asking.item, asking.name)
+                    setAsking(null)
+                  }}
+                >
+                  Buy
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
       </Shell>
     </Page>
