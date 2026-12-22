@@ -11,6 +11,7 @@ import { rng } from '@/sim/random.js'
 import { LEVELS, levelById, worldById, bossByWorld } from '@/content/worlds/index.js'
 import { STORAGE_KEY, defaultState, parseSaved, merge, tidyNotices } from './state.js'
 import { view, inventory } from './selectors.js'
+import { reconcile } from './reconcile.js'
 
 export { STORAGE_KEY } from './state.js'
 export { fund, view, levelStatus, todayGoal, inventory, unpaidLessons, lessonReward, DAILY_GOAL } from './selectors.js'
@@ -202,14 +203,15 @@ function dropStaleAttempts(state) {
 
 // ---- the store ----
 
-export function createStore(storage = defaultStorage(), { now = () => Date.now(), random = Math.random } = {}) {
+// key: where the state is saved; signed in, each account has its own ('alphaLearn.v1:<user id>').
+export function createStore(storage = defaultStorage(), { now = () => Date.now(), random = Math.random, key = STORAGE_KEY } = {}) {
   const today = () => dayKey(new Date(now()))
 
   // The saved state; null when nothing usable is saved, undefined when storage can't be read.
   function read() {
     let raw
     try {
-      raw = storage.getItem(STORAGE_KEY)
+      raw = storage.getItem(key)
     } catch {
       return undefined
     }
@@ -225,7 +227,7 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
   function write(next) {
     state = next
     try {
-      storage.setItem(STORAGE_KEY, JSON.stringify(state))
+      storage.setItem(key, JSON.stringify(state))
     } catch {
       // keep working in memory for this visit
     }
@@ -246,7 +248,7 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
   }
 
   function onStorage(event) {
-    if (event.key !== STORAGE_KEY && event.key !== null) return
+    if (event.key !== key && event.key !== null) return
     const disk = read()
     if (disk === undefined) return
     state = disk || defaultState()
@@ -289,6 +291,11 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
 
     settle() {
       run((s) => [settleState(s, today()), undefined])
+    },
+
+    // Merges in another copy of this player's progress (from the account) and saves the result.
+    absorb(other) {
+      run((s) => [reconcile(dropStaleAttempts(merge(dropStaleAttempts(other), s)), today())])
     },
 
     completeActivity(lessonId, index) {

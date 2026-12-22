@@ -964,3 +964,52 @@ describe('purchases made offline on two copies', () => {
     expect(fund(both)).toBe(fund(a.get()) + fund(b.get()) - fund(createStore(storageWithLedger([seed])).get()))
   })
 })
+
+describe('per-account key, absorb and reconcile on every step', () => {
+  const [A1, A2] = levelById(L1).lessons.map((l) => l.id)
+
+  it('saves under the given key and leaves the default key alone', () => {
+    const s = memoryStorage()
+    const store = createStore(s, { key: 'alphaLearn.v1:u1' })
+    store.completeLesson(A1)
+    expect(s.getItem(STORAGE_KEY)).toBeNull()
+    expect(JSON.parse(s.getItem('alphaLearn.v1:u1')).lessons[A1]).toBe(true)
+    expect(createStore(s, { key: 'alphaLearn.v1:u1' }).get().lessons[A1]).toBe(true)
+    expect(createStore(s).get().lessons[A1]).toBeUndefined()
+  })
+
+  it('absorbs another copy: both kept, saved, listeners told, nothing paid twice', () => {
+    const c = clock()
+    const sb = memoryStorage()
+    const a = createStore(memoryStorage(), { now: c.now })
+    const b = createStore(sb, { now: c.now })
+    a.completeLesson(A1)
+    b.completeLesson(A1)
+    b.completeLesson(A2)
+    const seen = []
+    b.subscribe((s) => seen.push(s))
+    b.absorb(a.get())
+    expect(b.get().lessons).toEqual({ [A1]: true, [A2]: true })
+    expect(seen.length).toBe(1)
+    expect(ids(b.get()).filter((id) => id === `lesson:${A1}`)).toHaveLength(1)
+    expect(JSON.parse(sb.getItem(STORAGE_KEY)).lessons[A2]).toBe(true)
+  })
+
+  it('absorbing refunds a running cost charged for a day played on the other copy', () => {
+    const c = clock()
+    const a = createStore(memoryStorage(), { now: c.now })
+    const b = createStore(memoryStorage(), { now: c.now })
+    a.completeLesson(A1)
+    b.completeLesson(A1)
+    c.days(1)
+    a.completeLesson(A2)
+    const played = a.today()
+    c.days(1)
+    b.settle() // b charges the day a played
+    expect(ids(b.get())).toContain(`run:${played}`)
+    const before = fund(b.get())
+    b.absorb(a.get())
+    expect(ids(b.get())).toContain(`refund:run:${played}`)
+    expect(fund(b.get())).toBeGreaterThan(before)
+  })
+})
