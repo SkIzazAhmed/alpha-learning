@@ -23,11 +23,14 @@ export function view(state) {
 const count = (ledger, prefix) => ledger.filter((entry) => entry.id.startsWith(prefix)).length
 
 // Freezes and hints held: bought minus used (a hint spent on a voided test attempt is refunded,
-// as is a freeze used on a day another device played). Two devices can each buy up to the limit,
-// so freezes held are capped.
+// as is a freeze used on a day another device played). A freeze purchase given back
+// ('refund:buy:freeze:…', kept apart from 'refund:freeze:<day>') does not count as bought.
+// Freezes held stay between 0 and the limit.
 export function inventory(state) {
+  const bought = count(state.ledger, 'buy:freeze:') - count(state.ledger, 'refund:buy:freeze:')
+  const held = bought - count(state.ledger, 'use:freeze:') + count(state.ledger, 'refund:freeze:')
   return {
-    freezes: Math.min(MAX_FREEZES, count(state.ledger, 'buy:freeze:') - count(state.ledger, 'use:freeze:') + count(state.ledger, 'refund:freeze:')),
+    freezes: Math.max(0, Math.min(MAX_FREEZES, held)),
     hints: count(state.ledger, 'buy:hint:') + count(state.ledger, 'refund:hint:') - count(state.ledger, 'use:hint:'),
   }
 }

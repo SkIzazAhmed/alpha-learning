@@ -152,3 +152,83 @@ describe('reconcile: two merged copies', () => {
     }
   })
 })
+
+describe('reconcile: purchases made on two offline devices', () => {
+  const GIFT = { id: 'gift:test', kind: 'gift', amount: 500000, seq: 0 }
+  // Two devices that start from the same copy, each with its own storage and random tags.
+  function devices() {
+    const make = (tag) => {
+      const m = new Map([['alphaLearn.v1', JSON.stringify({ ...defaultState(), ledger: [GIFT] })]])
+      const storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) }
+      let i = 0
+      return createStore(storage, { now: () => new Date(2026, 11, 10, 10).getTime(), random: () => ((tag * 7 + i++) % 36) / 36 })
+    }
+    return [make(1), make(2)]
+  }
+  const both = (a, b) => {
+    a.absorb(b.get())
+    b.absorb(a.get())
+  }
+
+  it('charges a look bought on both devices once, and gives the second payment back', () => {
+    const [a, b] = devices()
+    expect(a.buy('look:scope')).toBe(true)
+    expect(b.buy('look:scope')).toBe(true)
+    both(a, b)
+    const buys = a.get().ledger.filter((e) => e.id.startsWith('buy:look:scope:'))
+    expect(buys).toHaveLength(2)
+    const [kept, dup] = buys
+    expect(a.get().ledger).toContainEqual({ id: `refund:${dup.id}`, kind: 'refund', amount: 100000, seq: dup.seq + 0.5 })
+    expect(a.get().ledger.some((e) => e.id === `refund:${kept.id}`)).toBe(false)
+    expect(fund(a.get())).toBe(10000 + 500000 - 100000)
+    expect(fund(b.get())).toBe(fund(a.get()))
+    expect(a.get().looks.scope).toBe(true)
+    const again = reconcile(a.get(), '2026-12-10')
+    expect(again).toBe(a.get())
+  })
+
+  it('pays only for freezes that can be held: buys beyond the cap are given back', () => {
+    const [a, b] = devices()
+    expect(a.buy('freeze')).toBe(true)
+    expect(a.buy('freeze')).toBe(true)
+    expect(b.buy('freeze')).toBe(true)
+    expect(b.buy('freeze')).toBe(true)
+    both(a, b)
+    const s = a.get()
+    const buys = s.ledger.filter((e) => e.id.startsWith('buy:freeze:'))
+    expect(buys).toHaveLength(4)
+    const refunded = s.ledger.filter((e) => e.id.startsWith('refund:buy:freeze:'))
+    expect(refunded).toHaveLength(2)
+    expect(refunded.every((e) => e.amount === 20000)).toBe(true)
+    expect(fund(s)).toBe(10000 + 500000 - 2 * 20000)
+    expect(inventory(s).freezes).toBe(2)
+    expect(fund(b.get())).toBe(fund(s))
+    expect(reconcile(s, '2026-12-10')).toBe(s)
+  })
+
+  it('a freeze bought after one was used is not over the cap', () => {
+    const buy = (n) => ({ id: `buy:freeze:${n}:aaaaaa`, kind: 'buy', amount: -20000, seq: n })
+    const s = stateWith({ ledger: [{ ...GIFT, seq: -1 }, buy(0), buy(1), freeze('2026-12-09', 2), buy(3)] })
+    const next = reconcile(s, '2026-12-11')
+    expect(next.ledger.some((e) => e.id.startsWith('refund:buy:'))).toBe(false)
+    expect(inventory(next).freezes).toBe(2)
+  })
+
+  it('keeps a refunded freeze buy apart from a freeze given back for a played day', () => {
+    const buy = (n) => ({ id: `buy:freeze:${n}:aaaaaa`, kind: 'buy', amount: -20000, seq: n })
+    const s = stateWith({
+      ledger: [{ ...GIFT, seq: -1 }, buy(0), buy(1), buy(2), freeze('2026-12-10', 3)],
+      played: playedOn('2026-12-10'),
+    })
+    const next = reconcile(s, '2026-12-11')
+    const ids = next.ledger.map((e) => e.id)
+    expect(ids).toContain('refund:buy:freeze:2:aaaaaa')
+    expect(ids).toContain('refund:freeze:2026-12-10')
+    // 3 bought, 1 given back, 1 used, 1 used on a played day given back: 2 held.
+    expect(inventory(next).freezes).toBe(2)
+    // The refunded buy is not read as a freeze given back: without it the count would be 1 more
+    // given back and 1 fewer refunded, and a third use would still find a freeze.
+    const used = reconcile({ ...next, ledger: [...next.ledger, freeze('2026-12-11', 9), freeze('2026-12-12', 10)] }, '2026-12-13')
+    expect(inventory(used).freezes).toBe(0)
+  })
+})

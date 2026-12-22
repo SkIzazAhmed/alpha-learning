@@ -1,11 +1,18 @@
 // Applies R1's rules across devices after two copies are merged: a day played or frozen on any
 // of them is never charged, a freeze is not spent on a played day, and the streak counts every
-// day played.
+// day played. A look bought on two devices is paid for once, and freezes bought beyond what can
+// be held are given back.
 import { addDays } from '@/game/days.js'
 import { fundOf, has, mergeLedgers } from '@/game/ledger.js'
+import { MAX_FREEZES } from '@/game/money.js'
 
 const RUN = 'run:'
 const FREEZE_USE = 'use:freeze:'
+const FREEZE_BUY = 'buy:freeze:'
+const LOOK_BUY = 'buy:look:'
+// A purchase given back is 'refund:' + its id, so 'refund:buy:freeze:…' never starts with
+// 'refund:freeze:' (a freeze given back for a played day).
+export const refundIdOf = (buyId) => `refund:${buyId}`
 
 const frozenDays = (ledger) => new Set(ledger.filter((e) => e.id.startsWith(FREEZE_USE)).map((e) => e.id.slice(FREEZE_USE.length)))
 
@@ -20,16 +27,33 @@ function removedBy(ledger, id) {
   return fundOf(ordered.slice(0, i)) - fundOf(ordered.slice(0, i + 1))
 }
 
-// Gives back freezes used on played days, and running costs charged for played or frozen days.
-// Charges go in ledger order, so each refund counts when the next charge is replayed.
+// Gives back freezes used on played days, running costs charged for played or frozen days, a
+// look bought again after its first purchase, and a freeze bought while as many as can be held
+// were held. Entries go in ledger order, so each refund counts when the next one is worked out.
 function refundCovered(ledger, played) {
   const frozen = frozenDays(ledger)
+  const looks = new Set() // looks whose first purchase has been seen
+  let held = 0 // freezes held: bought (and kept) + given back - used
   let out = ledger
+  const giveBack = (entry) => {
+    const id = refundIdOf(entry.id)
+    if (!has(out, id)) out = mergeLedgers(out, [refundOf(id, entry, Math.max(0, removedBy(out, entry.id)))])
+  }
   for (const entry of mergeLedgers(ledger, [])) {
-    if (entry.id.startsWith(FREEZE_USE)) {
+    if (entry.id.startsWith(LOOK_BUY)) {
+      const look = entry.id.slice(LOOK_BUY.length).split(':')[0]
+      if (looks.has(look)) giveBack(entry)
+      else looks.add(look)
+    } else if (entry.id.startsWith(FREEZE_BUY)) {
+      if (has(out, refundIdOf(entry.id))) continue
+      if (held + 1 > MAX_FREEZES) giveBack(entry)
+      else held += 1
+    } else if (entry.id.startsWith(FREEZE_USE)) {
+      held -= 1
       const day = entry.id.slice(FREEZE_USE.length)
       const id = `refund:freeze:${day}`
       if (Object.hasOwn(played, day) && !has(out, id)) out = mergeLedgers(out, [refundOf(id, entry, 0)])
+      if (has(out, id)) held += 1
     } else if (entry.id.startsWith(RUN)) {
       const day = entry.id.slice(RUN.length)
       const id = `refund:${entry.id}`
