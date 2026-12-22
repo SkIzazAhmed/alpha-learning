@@ -10,8 +10,9 @@ export const CARD = 'rounded-md border-2 border-border bg-background p-3'
 export const KICKER = 'text-base font-semibold text-muted-foreground'
 // The looks colour every link, so button-styled links must force their text colour.
 export const PRIMARY_LINK = '!text-primary-foreground'
-export const GOOD = 'text-[color:var(--good,#14693f)]'
-export const BAD = 'text-[color:var(--bad,#b3202a)]'
+// Each look defines these so every pair passes 4.5:1 (see contrast.test.js).
+export const GOOD = 'text-[color:var(--good-ink,#14693f)]'
+export const BAD = 'text-[color:var(--bad-ink,#b3202a)]'
 
 // Leave link and fund, as on LessonPlayer (the Shell supplies <main>).
 export function PlayerHeader({ closeTo }) {

@@ -12,7 +12,7 @@ import { useClock, formatClock } from './useClock.js'
 import { Announcer, PlayerHeader, partsLockReason, BAD, CARD, GOOD, HEADING, KICKER } from './playerParts.jsx'
 
 const signed = (amount) => (amount < 0 ? `−${formatMoney(-amount)}` : `+${formatMoney(amount)}`)
-const CALL_BUTTON = 'min-h-16 rounded-md text-lg font-extrabold text-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ring'
+const CALL_BUTTON = 'min-h-16 rounded-md text-lg font-extrabold focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
 function Facts({ call, template }) {
   return (
@@ -74,10 +74,10 @@ function Ask({ call, template, world, startedAt, now, practice, onAnswer, announ
         </div>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => onAnswer(true)} className={`${CALL_BUTTON} bg-[color:var(--good,#14693f)]`}>
+        <button type="button" onClick={() => onAnswer(true)} className={`${CALL_BUTTON} bg-[color:var(--good,#14693f)] text-[color:var(--on-good,#ffffff)]`}>
           Profit
         </button>
-        <button type="button" onClick={() => onAnswer(false)} className={`${CALL_BUTTON} bg-[color:var(--bad,#b3202a)]`}>
+        <button type="button" onClick={() => onAnswer(false)} className={`${CALL_BUTTON} bg-[color:var(--bad,#b3202a)] text-[color:var(--on-bad,#ffffff)]`}>
           Loss
         </button>
       </div>

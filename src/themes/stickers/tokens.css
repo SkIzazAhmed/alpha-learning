@@ -11,6 +11,11 @@ html[data-look='stickers'] {
   --good: #1fbf8f;
   --bad: #d62839;
   --bad-bg: #fde7ea;
+  /* Players: ink on the bright green fill; a deeper green for text on white. */
+  --on-good: #1d1a1f;
+  --on-bad: #ffffff;
+  --good-ink: #0b7354;
+  --bad-ink: #d62839;
 
   --accent: 354 70% 49%; /* red #d62839 */
   --accent-foreground: 0 0% 100%;

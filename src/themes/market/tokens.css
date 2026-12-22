@@ -12,6 +12,11 @@ html[data-look='market'] {
   --good-bg: #e2f1f1;
   --bad: #990f3d;
   --bad-bg: #fbe0e5;
+  /* Players: text on the Profit/Loss fills, and good/bad text on the page. */
+  --on-good: #ffffff;
+  --on-bad: #ffffff;
+  --good-ink: #0a6870; /* --good is 4.49:1 on the salmon page */
+  --bad-ink: #990f3d;
 
   --accent: 340 82% 33%; /* claret #990f3d */
   --accent-foreground: 0 0% 100%;

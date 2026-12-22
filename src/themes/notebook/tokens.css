@@ -14,6 +14,11 @@ html[data-look='notebook'] {
   --good-bg: #e3f4ea;
   --bad: #b3202a;
   --bad-bg: #fdecec;
+  /* Players: text on the Profit/Loss fills, and good/bad text on the page. */
+  --on-good: #ffffff;
+  --on-bad: #ffffff;
+  --good-ink: #14693f;
+  --bad-ink: #b3202a;
 
   --accent: 229 69% 28%; /* ink #16297a */
   --accent-foreground: 0 0% 100%;

@@ -11,6 +11,11 @@ html[data-look='scope'] {
   --on-accent: #0b1a2b;
   --good: #4ade80;
   --bad: #ff8a8a;
+  /* Players: dark text on the bright Profit/Loss fills; the bright colours read on the dark page. */
+  --on-good: #12142b;
+  --on-bad: #12142b;
+  --good-ink: #4ade80;
+  --bad-ink: #ff8a8a;
 
   --accent: 188 86% 53%; /* cyan #22d3ee */
   --accent-foreground: 212 59% 11%;
