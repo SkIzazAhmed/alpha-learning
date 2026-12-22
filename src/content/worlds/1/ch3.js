@@ -155,7 +155,7 @@ const lessons = [
           'Cut the one past its stop; nudge money to the four',
         ],
         answer: 2,
-        explain: 'Only the alpha past its stop is cut. A flat quarter is a normal bad patch, so the flat one stays, with a little money moved toward the four that are earning.',
+        explain: 'Only the alpha past its stop is cut. The flat one hasn’t hit its stop, so it stays, and a little money moves toward the four that are earning.',
       },
     ],
   },
