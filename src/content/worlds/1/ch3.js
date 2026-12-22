@@ -451,7 +451,7 @@ const cutTheAlpha = {
   },
   // Net result as a share of the high; 0 at break-even.
   margin: (v) => Math.abs(cutTheAlpha.net(v)) / v.peak,
-  h1: 'Use lesson 3, "Write the exit before you start": a stop and the cost of leaving.',
+  h1: 'Use lesson 3, "Decide the exit on a calm day": a stop and the cost of leaving.',
   h2: 'Take the stop distance off the high to get the profit at the stop, then take off the closing cost. Above $0 is a profit.',
 }
 

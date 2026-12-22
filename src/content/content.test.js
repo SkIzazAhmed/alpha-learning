@@ -408,6 +408,15 @@ describe('content', () => {
     expect([...chapters].sort()).toEqual(['w1-ch1', 'w1-ch2', 'w1-ch3'])
   })
 
+  it('call hints that quote a lesson title quote a real lesson of their level', () => {
+    for (const level of LEVELS) {
+      const titles = level.lessons.map((l) => l.title)
+      for (const t of level.calls) {
+        for (const [, quoted] of `${t.h1} ${t.h2}`.matchAll(/"([^"]+)"/g)) expect(titles, `${t.id}`).toContain(quoted)
+      }
+    }
+  })
+
   it('contains no personal alpha IDs', () => {
     // The IDs are stored only as SHA-256 digests so the repo never holds them.
     // Function bodies (call templates) are included as source text, plus sample calls.
