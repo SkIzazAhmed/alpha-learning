@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dayKey, addDays, daysBetween, settleDays, recordPlay } from './days.js'
+import { dayKey, addDays, daysBetween, settleDays, recordPlay, MAX_SETTLE_DAYS } from './days.js'
 
 const base = { settledThrough: '2026-03-01', firstDay: '2026-01-01', lastPlayed: '2026-03-01', coveredThrough: '2026-03-01', streak: 5, freezes: 0 }
 
@@ -22,6 +22,29 @@ describe('dayKey / addDays / daysBetween', () => {
 })
 
 describe('settleDays', () => {
+  it('settles at most MAX_SETTLE_DAYS days per call, so a clock years ahead cannot freeze the page', () => {
+    expect(MAX_SETTLE_DAYS).toBe(400)
+    const today = '2036-03-01'
+    const r = settleDays(base, today, 100000, 0)
+    expect(r.entries).toHaveLength(400)
+    expect(r.entries[0].id).toBe('run:2026-03-02')
+    expect(r.settledThrough).toBe(addDays('2026-03-01', 400))
+    // Later calls pick up where it stopped, never charging a day twice, until yesterday.
+    const seen = new Set(r.entries.map((e) => e.id))
+    let days = { ...base, settledThrough: r.settledThrough, streak: r.streak, coveredThrough: r.coveredThrough }
+    for (let i = 0; i < 20 && days.settledThrough !== addDays(today, -1); i++) {
+      const next = settleDays(days, today, 0, 0)
+      expect(next.entries.length).toBeLessThanOrEqual(400)
+      for (const e of next.entries) {
+        expect(seen.has(e.id)).toBe(false)
+        seen.add(e.id)
+      }
+      days = { ...days, settledThrough: next.settledThrough, streak: next.streak, coveredThrough: next.coveredThrough }
+    }
+    expect(days.settledThrough).toBe(addDays(today, -1))
+    expect(seen.size).toBe(daysBetween('2026-03-01', today) - 1)
+  })
+
   it('charges 2% a day, day by day, and resets the streak', () => {
     const r = settleDays(base, '2026-03-05', 100000, 10)
     expect(r.entries).toEqual([

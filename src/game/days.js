@@ -21,7 +21,11 @@ export function daysBetween(a, b) {
   return Math.round((toUtc(b) - toUtc(a)) / DAY_MS)
 }
 
-// Charges or freezes every missed day after settledThrough and before today.
+// Days settled in one call at most, so a clock set years ahead cannot lock up the page.
+export const MAX_SETTLE_DAYS = 400
+
+// Charges or freezes every missed day after settledThrough and before today, at most
+// MAX_SETTLE_DAYS of them per call (the next call goes on from there).
 // A day is missed when it is on or after firstDay and is not lastPlayed.
 export function settleDays(days, today, fundBefore, seqStart) {
   const { settledThrough, firstDay, lastPlayed, coveredThrough, streak } = days
@@ -36,7 +40,9 @@ export function settleDays(days, today, fundBefore, seqStart) {
   const frozen = []
   const entries = []
   const first = settledThrough ? addDays(settledThrough, 1) : firstDay
-  for (let d = first < firstDay ? firstDay : first; d < today; d = addDays(d, 1)) {
+  const start = first < firstDay ? firstDay : first
+  const end = daysBetween(start, today) > MAX_SETTLE_DAYS ? addDays(start, MAX_SETTLE_DAYS) : today
+  for (let d = start; d < end; d = addDays(d, 1)) {
     if (d === lastPlayed) continue
     if (freezes > 0) {
       freezes -= 1
@@ -49,7 +55,7 @@ export function settleDays(days, today, fundBefore, seqStart) {
     entries.push({ id: 'run:' + d, kind: 'run', amount, seq: seq++ })
     fund = Math.max(0, fund + amount)
   }
-  return { settledThrough: addDays(today, -1), streak: nextStreak, coveredThrough: covered, frozen, entries }
+  return { settledThrough: addDays(end, -1), streak: nextStreak, coveredThrough: covered, frozen, entries }
 }
 
 // First play of a day extends the streak when yesterday was played or frozen; else it restarts at 1.
