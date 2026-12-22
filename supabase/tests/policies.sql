@@ -66,7 +66,8 @@ $$;
 
 set local role authenticated;
 select set_config('request.jwt.claims',
-  '{"sub": "00000000-0000-4000-8000-00000000000a", "email": "policy-test-a@example.com", "role": "authenticated"}', true);
+  '{"sub": "00000000-0000-4000-8000-00000000000a", "email": "policy-test-a@example.com", "role": "authenticated",
+   "app_metadata": {"provider": "google"}}', true);
 
 do $$
 begin
@@ -86,6 +87,25 @@ begin
     raise exception 'FAIL: A cannot read their own progress';
   end if;
 
+  -- Oversized progress is refused, and the row is left as it was.
+  begin
+    perform public.push_progress(
+      jsonb_build_object('big', (select string_agg(md5(i::text), '') from generate_series(1, 16000) i)), '{}', 2);
+    raise exception 'FAIL: a state over 500 kB was saved';
+  exception when raise_exception then
+    if sqlerrm <> 'progress too large' then raise; end if;
+  end;
+  begin
+    perform public.push_progress('{}',
+      jsonb_build_object('big', (select string_agg(md5(i::text), '') from generate_series(1, 700) i)), 2);
+    raise exception 'FAIL: a summary over 20 kB was saved';
+  exception when raise_exception then
+    if sqlerrm <> 'progress too large' then raise; end if;
+  end;
+  if (select version from public.progress) is distinct from 2 then
+    raise exception 'FAIL: a refused push changed the row';
+  end if;
+
   insert into public.activity (user_id, day) values ('00000000-0000-4000-8000-00000000000a', current_date);
 end;
 $$;
@@ -95,7 +115,8 @@ $$;
 -- ---------------------------------------------------------------------------------------------
 
 select set_config('request.jwt.claims',
-  '{"sub": "00000000-0000-4000-8000-00000000000b", "email": "policy-test-b@example.com", "role": "authenticated"}', true);
+  '{"sub": "00000000-0000-4000-8000-00000000000b", "email": "policy-test-b@example.com", "role": "authenticated",
+   "app_metadata": {"provider": "google"}}', true);
 
 do $$
 declare
@@ -173,6 +194,19 @@ begin
   if (select count(*) from public.activity) <> 2 then
     raise exception 'FAIL: B''s own activity rows are not as added';
   end if;
+  -- Days are kept to about a year back and one day ahead.
+  begin
+    insert into public.activity (user_id, day) values ('00000000-0000-4000-8000-00000000000b', current_date - 401);
+    raise exception 'FAIL: B can add a day more than 400 days back';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.activity (user_id, day) values ('00000000-0000-4000-8000-00000000000b', current_date + 2);
+    raise exception 'FAIL: B can add a day two days ahead';
+  exception when insufficient_privilege then null;
+  end;
+  insert into public.activity (user_id, day) values ('00000000-0000-4000-8000-00000000000b', current_date - 400);
+  insert into public.activity (user_id, day) values ('00000000-0000-4000-8000-00000000000b', current_date + 1);
   begin
     insert into public.activity (user_id, day) values ('00000000-0000-4000-8000-00000000000a', current_date - 1);
     raise exception 'FAIL: B can add activity for A';
@@ -200,7 +234,7 @@ begin
     if sqlerrm <> 'not an admin' then raise; end if;
   end;
   begin
-    perform * from public.admin_activity(30);
+    perform * from public.admin_activity(to_char(current_date - 29, 'YYYY-MM-DD'));
     raise exception 'FAIL: admin_activity returned data to a non-admin';
   exception when raise_exception then
     if sqlerrm <> 'not an admin' then raise; end if;
@@ -230,7 +264,8 @@ $$;
 -- ---------------------------------------------------------------------------------------------
 
 select set_config('request.jwt.claims',
-  '{"sub": "00000000-0000-4000-8000-00000000000a", "email": "policy-test-a@example.com", "role": "authenticated"}', true);
+  '{"sub": "00000000-0000-4000-8000-00000000000a", "email": "policy-test-a@example.com", "role": "authenticated",
+   "app_metadata": {"provider": "google"}}', true);
 
 do $$
 begin
@@ -249,13 +284,43 @@ begin
       where user_id = '00000000-0000-4000-8000-00000000000b') is distinct from 'policy-test-b@example.com' then
     raise exception 'FAIL: admin_players does not return B''s email';
   end if;
-  -- Today: A and B played (B's day 40 days ago is outside the 30-day window).
-  if coalesce((select players from public.admin_activity(30) where day = to_char(current_date, 'YYYY-MM-DD')), 0) < 2 then
+  -- Today: A and B played (B's days 40 and 400 days ago are before the window's start).
+  if coalesce((select players from public.admin_activity(to_char(current_date - 29, 'YYYY-MM-DD'))
+               where day = to_char(current_date, 'YYYY-MM-DD')), 0) < 2 then
     raise exception 'FAIL: admin_activity does not count both players today';
   end if;
-  if exists (select 1 from public.admin_activity(30) where day < to_char(current_date - 29, 'YYYY-MM-DD')) then
-    raise exception 'FAIL: admin_activity returns days outside the window';
+  if exists (select 1 from public.admin_activity(to_char(current_date - 29, 'YYYY-MM-DD'))
+             where day < to_char(current_date - 29, 'YYYY-MM-DD')) then
+    raise exception 'FAIL: admin_activity returns days before the start day';
   end if;
+  -- The start day is the admin's own: one day later leaves out the day before it.
+  if not exists (select 1 from public.admin_activity(to_char(current_date - 40, 'YYYY-MM-DD'))
+                 where day = to_char(current_date - 40, 'YYYY-MM-DD')) then
+    raise exception 'FAIL: admin_activity leaves out its start day';
+  end if;
+  if exists (select 1 from public.admin_activity(to_char(current_date - 39, 'YYYY-MM-DD'))
+             where day = to_char(current_date - 40, 'YYYY-MM-DD')) then
+    raise exception 'FAIL: admin_activity returns the day before its start day';
+  end if;
+  -- A start day that is not a date is refused.
+  declare
+    bad text;
+  begin
+    foreach bad in array array['30', '2026-12', '2026-13-01', '2026-02-30', '2026-12-01x', ''] loop
+      begin
+        perform * from public.admin_activity(bad);
+        raise exception 'FAIL: admin_activity took % as a start day', bad;
+      exception when raise_exception then
+        if sqlerrm <> 'p_from must be a date as YYYY-MM-DD' then raise; end if;
+      end;
+    end loop;
+    begin
+      perform * from public.admin_activity(null);
+      raise exception 'FAIL: admin_activity took null as a start day';
+    exception when raise_exception then
+      if sqlerrm <> 'p_from must be a date as YYYY-MM-DD' then raise; end if;
+    end;
+  end;
   -- Admins still can't read the admins table itself.
   begin
     perform 1 from public.admins;
@@ -264,6 +329,43 @@ begin
   end;
 end;
 $$;
+
+-- ---------------------------------------------------------------------------------------------
+-- A's email signed in another way (email and password, not Google) is not an admin.
+-- ---------------------------------------------------------------------------------------------
+
+select set_config('request.jwt.claims',
+  '{"sub": "00000000-0000-4000-8000-00000000000a", "email": "policy-test-a@example.com", "role": "authenticated",
+   "app_metadata": {"provider": "email"}}', true);
+
+do $$
+begin
+  if public.is_admin() then
+    raise exception 'FAIL: an admin email signed in with provider email is an admin';
+  end if;
+  begin
+    perform * from public.admin_players();
+    raise exception 'FAIL: admin_players returned data to a non-Google sign-in';
+  exception when raise_exception then
+    if sqlerrm <> 'not an admin' then raise; end if;
+  end;
+end;
+$$;
+
+select set_config('request.jwt.claims',
+  '{"sub": "00000000-0000-4000-8000-00000000000a", "email": "policy-test-a@example.com", "role": "authenticated"}', true);
+
+do $$
+begin
+  if public.is_admin() then
+    raise exception 'FAIL: an admin email with no sign-in provider is an admin';
+  end if;
+end;
+$$;
+
+select set_config('request.jwt.claims',
+  '{"sub": "00000000-0000-4000-8000-00000000000a", "email": "policy-test-a@example.com", "role": "authenticated",
+   "app_metadata": {"provider": "google"}}', true);
 
 -- A player who has never saved progress still shows up, with no summary.
 reset role;

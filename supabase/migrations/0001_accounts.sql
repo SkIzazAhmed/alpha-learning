@@ -71,8 +71,9 @@ create policy "progress: read own row" on public.progress
   using (user_id = (select auth.uid()));
 
 -- ---------------------------------------------------------------------------------------------
--- Activity: a player adds their own days. The app inserts with ON CONFLICT DO NOTHING, which
--- needs to see the player's existing rows, so they may read their own rows too.
+-- Activity: a player adds their own days, within about a year back and a day ahead (the
+-- player's local date can be a day past the server's). The app inserts with ON CONFLICT DO
+-- NOTHING, which needs to see the player's existing rows, so they may read their own rows too.
 -- Nobody updates or deletes through the API.
 -- ---------------------------------------------------------------------------------------------
 
@@ -84,7 +85,10 @@ create policy "activity: read own rows" on public.activity
 
 create policy "activity: add own rows" on public.activity
   for insert to authenticated
-  with check (user_id = (select auth.uid()));
+  with check (
+    user_id = (select auth.uid())
+    and day between current_date - 400 and current_date + 1
+  );
 
 -- Admins: no grants and no policies, so the API can't reach the table at all.
 
@@ -124,7 +128,8 @@ on conflict (user_id) do nothing;
 
 -- ---------------------------------------------------------------------------------------------
 -- push_progress: save the signed-in player's progress if nobody saved since they last pulled.
--- Returns the new version, or null when the stored version is not p_expected.
+-- Returns the new version, or null when the stored version is not p_expected. A state over
+-- 500 kB or a summary over 20 kB is refused (a real one is a small fraction of that).
 -- ---------------------------------------------------------------------------------------------
 
 create function public.push_progress(p_state jsonb, p_summary jsonb, p_expected int)
@@ -142,6 +147,9 @@ begin
   end if;
   if p_state is null or p_summary is null or p_expected is null then
     raise exception 'missing progress';
+  end if;
+  if pg_column_size(p_state) > 500000 or pg_column_size(p_summary) > 20000 then
+    raise exception 'progress too large';
   end if;
 
   if p_expected = 0 then
@@ -164,7 +172,8 @@ revoke execute on function public.push_progress(jsonb, jsonb, int) from public, 
 grant execute on function public.push_progress(jsonb, jsonb, int) to authenticated;
 
 -- ---------------------------------------------------------------------------------------------
--- Admin check and the admin view.
+-- Admin check and the admin view. An admin is a listed email signed in with Google, so an
+-- email/password account someone made with an admin's address is not one.
 -- ---------------------------------------------------------------------------------------------
 
 create function public.is_admin()
@@ -177,7 +186,8 @@ as $$
   select exists (
     select 1 from public.admins a
     where lower(a.email) = lower(auth.jwt() ->> 'email')
-  );
+  )
+  and coalesce(auth.jwt() -> 'app_metadata' ->> 'provider', '') = 'google';
 $$;
 
 revoke execute on function public.is_admin() from public, anon;
@@ -208,9 +218,9 @@ $$;
 revoke execute on function public.admin_players() from public, anon;
 grant execute on function public.admin_players() to authenticated;
 
--- Players active on each of the last p_days days (today included), oldest day first.
--- `day` comes back as 'YYYY-MM-DD' text.
-create function public.admin_activity(p_days int)
+-- Players active on each day from p_from ('YYYY-MM-DD', the admin's own local start day) on,
+-- oldest day first. `day` comes back as 'YYYY-MM-DD' text.
+create function public.admin_activity(p_from text)
 returns table (day text, players int)
 language plpgsql
 stable
@@ -218,22 +228,33 @@ security definer
 set search_path = ''
 as $$
 #variable_conflict use_column
+declare
+  v_from date;
 begin
   if not public.is_admin() then
     raise exception 'not an admin';
   end if;
-  if p_days is null or p_days < 1 or p_days > 366 then
-    raise exception 'p_days must be between 1 and 366';
+  if p_from is null or p_from !~ '^\d{4}-\d{2}-\d{2}$' then
+    raise exception 'p_from must be a date as YYYY-MM-DD';
+  end if;
+  begin
+    v_from := p_from::date;
+  exception when others then
+    raise exception 'p_from must be a date as YYYY-MM-DD';
+  end;
+  -- '2026-02-30' does not cast; a date that did cast must read back as given.
+  if to_char(v_from, 'YYYY-MM-DD') <> p_from then
+    raise exception 'p_from must be a date as YYYY-MM-DD';
   end if;
 
   return query
     select to_char(a.day, 'YYYY-MM-DD'), count(distinct a.user_id)::int
     from public.activity a
-    where a.day >= current_date - (p_days - 1)
+    where a.day >= v_from
     group by a.day
     order by a.day;
 end;
 $$;
 
-revoke execute on function public.admin_activity(int) from public, anon;
-grant execute on function public.admin_activity(int) to authenticated;
+revoke execute on function public.admin_activity(text) from public, anon;
+grant execute on function public.admin_activity(text) to authenticated;
