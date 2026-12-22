@@ -267,6 +267,9 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
   return {
     get: () => state,
 
+    // Where this store saves.
+    key,
+
     // The store's wall clock (ms), so players time things on the same clock it saves.
     now: () => now(),
 

@@ -1,0 +1,323 @@
+// Keeps a signed-in player's progress store in step with their account row: pulls and merges
+// the account's copy, pushes local changes (debounced, version-checked), logs played days.
+import { STORAGE_KEY, parseSaved } from '@/progress/state.js'
+import { summaryOf } from './summary.js'
+
+export const GUEST_KEY = STORAGE_KEY
+export const DEBOUNCE_MS = 2000
+export const MAX_RETRIES = 3
+
+// JSON with object keys sorted, so two equal states compare equal whatever their key order.
+function stable(value) {
+  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value)
+      .sort()
+      .filter((k) => value[k] !== undefined)
+      .map((k) => `${JSON.stringify(k)}:${stable(value[k])}`)
+      .join(',')}}`
+  }
+  return JSON.stringify(value)
+}
+
+// Remote data is never trusted: it goes through the same cleaning as local storage.
+const clean = (state) => (state == null ? null : parseSaved(JSON.stringify(state)))
+const hasProgress = (state) => !!state && (state.ledger.length > 0 || Object.keys(state.lessons).length > 0)
+const isOffline = (err) => err?.offline === true
+
+// Days come from the store's own clock, so a `now` option is accepted but not needed.
+export function createSync({
+  store,
+  remote,
+  storage,
+  user,
+  setTimer = setTimeout,
+  clearTimer = clearTimeout,
+  win = typeof window !== 'undefined' ? window : null,
+  doc = typeof document !== 'undefined' ? document : null,
+}) {
+  const loggedKey = `alphaLearn.sync:${user.id}`
+  let version = null // the row version last seen; null until the first pull
+  let synced = null // stable JSON of the copy the account is known to hold
+  let pulled = false // the first pull has succeeded (guest progress handled)
+  let ready = false // start has finished: changes may be pushed
+  let stopped = false
+  let offline = false
+  let timer = null
+  let choice = null
+  let queue = Promise.resolve()
+  let current = 'saved'
+  let quiet = false // the engine's own merges are not local changes
+  const statusListeners = new Set()
+  const choiceListeners = new Set()
+  const cleanups = []
+
+  const logged = new Set(readLogged())
+
+  function readLogged() {
+    try {
+      const days = JSON.parse(storage.getItem(loggedKey) ?? '[]')
+      return Array.isArray(days) ? days.filter((d) => typeof d === 'string') : []
+    } catch {
+      return []
+    }
+  }
+
+  const dirty = () => stable(store.get()) !== synced
+
+  function emit() {
+    const next = offline ? 'offline' : dirty() ? 'saving' : 'saved'
+    if (next === current) return
+    current = next
+    statusListeners.forEach((fn) => fn(next))
+  }
+
+  // Every remote step runs one at a time, so a pull never interleaves with a push.
+  function enqueue(job) {
+    const result = queue.then(job)
+    queue = result.catch(() => {})
+    return result
+  }
+
+  function absorb(state) {
+    quiet = true
+    try {
+      store.absorb(state)
+    } finally {
+      quiet = false
+    }
+  }
+
+  // Merges the account's copy into the store; returns the cleaned copy (or null for no row).
+  function take(row) {
+    version = row ? row.version : 0
+    const state = clean(row?.state)
+    if (state) absorb(state)
+    synced = state ? stable(state) : null
+    return state
+  }
+
+  // Pulls and merges; false when offline. A pull that leaves nothing unsaved ends offline.
+  async function pullNow() {
+    let row
+    try {
+      row = await remote.pull()
+    } catch (err) {
+      if (!isOffline(err)) throw err
+      offline = true
+      emit()
+      return false
+    }
+    if (!pulled) {
+      await firstPull(row)
+    } else {
+      take(row)
+    }
+    if (!dirty()) offline = false
+    emit()
+    return true
+  }
+
+  // The first successful pull: a guest's progress under the old key is handled here.
+  async function firstPull(row) {
+    const guest = store.key === GUEST_KEY ? null : readGuest()
+    const account = clean(row?.state)
+    if (!hasProgress(guest)) {
+      take(row)
+    } else if (!hasProgress(account)) {
+      take(row)
+      adopt(guest, account)
+      dropGuest()
+    } else {
+      const which = await ask()
+      take(row)
+      if (which === 'device') adopt(guest, account)
+      dropGuest()
+    }
+    pulled = true
+  }
+
+  function readGuest() {
+    try {
+      const raw = storage.getItem(GUEST_KEY)
+      return raw == null ? null : parseSaved(raw)
+    } catch {
+      return null
+    }
+  }
+
+  function dropGuest() {
+    try {
+      storage.removeItem(GUEST_KEY)
+    } catch {
+      // nothing to clean up
+    }
+  }
+
+  // Makes the guest copy the account's: a later reset epoch than any copy, so other devices
+  // drop theirs on their next pull; looks bought on the account stay bought.
+  function adopt(guest, account) {
+    const resetAt = Math.max(guest.resetAt, account?.resetAt ?? 0, store.get().resetAt ?? 0) + 1
+    absorb({ ...guest, looks: { ...account?.looks, ...guest.looks }, resetAt })
+  }
+
+  function ask() {
+    return new Promise((resolve) => {
+      choice = {
+        resolve(which) {
+          if (choice !== this) return
+          choice = null
+          resolve(which === 'device' ? 'device' : 'account')
+        },
+      }
+      choiceListeners.forEach((fn) => fn(choice))
+    })
+  }
+
+  // Pushes the store's state; on a version conflict pulls, merges and retries (3 times at most).
+  async function pushNow() {
+    if (!pulled) {
+      const ok = await pullNow()
+      if (!ok) return false
+    }
+    if (!dirty()) {
+      offline = false
+      emit()
+      return true
+    }
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      const state = store.get()
+      let res
+      try {
+        res = await remote.push({ state, summary: summaryOf(state, store.today()), expected: version })
+      } catch (err) {
+        if (!isOffline(err)) throw err
+        offline = true
+        emit()
+        return false
+      }
+      if (res.ok) {
+        version = res.version
+        synced = stable(state)
+        offline = false
+        emit()
+        await afterPush(state)
+        if (dirty()) schedule()
+        return true
+      }
+      // Merged in even after the last try, so the next trigger starts from the newest row.
+      if (!(await pullNow())) return false
+    }
+    emit()
+    return false
+  }
+
+  // Records the played days not yet logged, and when the player was last seen.
+  async function afterPush(state) {
+    const today = store.today()
+    const days = Object.keys(state.days.played)
+      .filter((d) => d <= today && !logged.has(d))
+      .sort()
+    try {
+      if (days.length) {
+        await remote.logDays(days)
+        days.forEach((d) => logged.add(d))
+        try {
+          storage.setItem(loggedKey, JSON.stringify([...logged].sort()))
+        } catch {
+          // logging again later is harmless
+        }
+      }
+      await remote.touch()
+    } catch (err) {
+      if (!isOffline(err)) throw err
+    }
+  }
+
+  function cancel() {
+    if (timer !== null) clearTimer(timer)
+    timer = null
+  }
+
+  function schedule() {
+    if (stopped || !ready) return
+    cancel()
+    timer = setTimer(() => {
+      timer = null
+      enqueue(pushNow).catch(() => {})
+    }, DEBOUNCE_MS)
+  }
+
+  const pullThenPush = () =>
+    enqueue(async () => {
+      if (stopped) return
+      if ((await pullNow()) && dirty()) {
+        cancel()
+        await pushNow()
+      }
+    }).catch(() => {})
+
+  function listen(target, type, fn) {
+    if (!target) return
+    target.addEventListener(type, fn)
+    cleanups.push(() => target.removeEventListener(type, fn))
+  }
+
+  return {
+    async start() {
+      cleanups.push(
+        store.subscribe(() => {
+          if (quiet) return
+          emit()
+          if (dirty()) schedule()
+        }),
+      )
+      listen(win, 'focus', pullThenPush)
+      listen(win, 'online', pullThenPush)
+      listen(doc, 'visibilitychange', () => {
+        if (doc.visibilityState === 'visible') pullThenPush()
+        else if (ready) {
+          cancel()
+          enqueue(pushNow).catch(() => {})
+        }
+      })
+      try {
+        await enqueue(pullNow)
+      } finally {
+        // Running costs are settled only once the account's played days are known (or offline).
+        store.settle()
+        ready = true
+      }
+      emit()
+      if (pulled && dirty()) await enqueue(pushNow).catch(() => {})
+    },
+
+    stop() {
+      stopped = true
+      cancel()
+      cleanups.splice(0).forEach((fn) => fn())
+      statusListeners.clear()
+      choiceListeners.clear()
+    },
+
+    status: () => current,
+
+    onStatus(fn) {
+      statusListeners.add(fn)
+      return () => statusListeners.delete(fn)
+    },
+
+    // Pushes now; true when the account holds everything, false if offline or still conflicting.
+    flush() {
+      cancel()
+      return enqueue(pushNow).catch(() => false)
+    },
+
+    guestChoice: () => choice,
+
+    onGuestChoice(fn) {
+      choiceListeners.add(fn)
+      return () => choiceListeners.delete(fn)
+    },
+  }
+}
