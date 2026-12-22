@@ -22,11 +22,11 @@ export function view(state) {
 
 const count = (ledger, prefix) => ledger.filter((entry) => entry.id.startsWith(prefix)).length
 
-// Freezes and hints held: bought minus used.
+// Freezes and hints held: bought minus used (a hint spent on a voided test attempt is refunded).
 export function inventory(state) {
   return {
     freezes: count(state.ledger, 'buy:freeze:') - count(state.ledger, 'use:freeze:'),
-    hints: count(state.ledger, 'buy:hint:') - count(state.ledger, 'use:hint:'),
+    hints: count(state.ledger, 'buy:hint:') + count(state.ledger, 'refund:hint:') - count(state.ledger, 'use:hint:'),
   }
 }
 

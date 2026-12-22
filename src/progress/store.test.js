@@ -511,6 +511,105 @@ describe('level tests and boss', () => {
     }
   })
 
+  // Runs fn with the bank question at draw[0] of the open attempt taken out, then puts it back.
+  function withoutQuestion(attempt, fn) {
+    const bank = levelById(L1).bank
+    const i = bank.findIndex((q) => q.id === attempt.draw[0].id)
+    const [removed] = bank.splice(i, 1)
+    try {
+      return fn(removed)
+    } finally {
+      bank.splice(i, 0, removed)
+    }
+  }
+
+  // A game with chapter 1's lessons done, money to spend and `hints` hints bought, on clock c.
+  function hintStorage(hints, c) {
+    const storage = storageWithLedger([{ id: 'seed', kind: 'seed', amount: 100000, seq: 0 }])
+    const s = createStore(storage, { now: c.now })
+    finishLessons(s, L1)
+    for (let i = 0; i < hints; i++) s.buy('hint')
+    return storage
+  }
+
+  it('a hint spent on an attempt voided by a content change goes back to the inventory, once', () => {
+    const c = clock()
+    const storage = hintStorage(1, c)
+    const s = createStore(storage, { now: c.now })
+    const a = s.startTest('level', L1)
+    expect(s.useHint('level', L1, a.draw[1].id)).toHaveLength(2)
+    expect(inventory(s.get()).hints).toBe(0)
+    c.add(1000)
+    withoutQuestion(a, () => {
+      const b = s.startTest('level', L1)
+      expect(b.seed).not.toBe(a.seed)
+      expect(inventory(s.get()).hints).toBe(1)
+      expect(ids(s.get()).filter((id) => id.startsWith('refund:'))).toEqual([`refund:hint:level:${L1}:1:${a.seed}`])
+      expect(inventory(createStore(storage, { now: c.now }).get()).hints).toBe(1) // reloading refunds nothing more
+      // The redrawn attempt has the same number, but its hint is paid for again.
+      expect(s.useHint('level', L1, b.draw[0].id)).not.toBe(null)
+      expect(inventory(s.get()).hints).toBe(0)
+    })
+  })
+
+  it('a voided attempt with no hint used refunds nothing', () => {
+    const c = clock()
+    const s = createStore(hintStorage(1, c), { now: c.now })
+    const a = s.startTest('level', L1)
+    c.add(1000)
+    withoutQuestion(a, () => {
+      s.startTest('level', L1)
+      expect(ids(s.get()).some((id) => id.startsWith('refund:'))).toBe(false)
+      expect(inventory(s.get()).hints).toBe(1)
+    })
+  })
+
+  it('two tabs voiding the same attempt refund its hint once', () => {
+    const c = clock()
+    const storage = hintStorage(1, c)
+    const a = createStore(storage, { now: c.now })
+    const first = a.startTest('level', L1)
+    a.useHint('level', L1, first.draw[1].id)
+    const b = createStore(storage, { now: c.now }) // has the same attempt, and never hears of a's saves
+    c.add(1000)
+    withoutQuestion(first, () => {
+      a.startTest('level', L1)
+      c.add(1000)
+      b.setSound(true)
+      const saved = createStore(storage, { now: c.now }).get()
+      expect(saved.ledger.filter((e) => e.id.startsWith('refund:'))).toHaveLength(1)
+      expect(inventory(saved).hints).toBe(1)
+      expect(inventory(b.get()).hints).toBe(1)
+    })
+  })
+
+  it('a stale tab’s voided attempt does not replace the one another tab drew in its place', () => {
+    const c = clock()
+    const storage = hintStorage(0, c)
+    const a = createStore(storage, { now: c.now })
+    const first = a.startTest('level', L1)
+    const b = createStore(storage, { now: c.now })
+    c.add(1000)
+    withoutQuestion(first, () => {
+      const fresh = a.startTest('level', L1)
+      c.add(1000)
+      b.setSound(true) // b still holds the voided attempt, created earlier than fresh
+      expect(createStore(storage, { now: c.now }).get().tests[L1].attempts[1].seed).toBe(fresh.seed)
+    })
+  })
+
+  it('a hint used before hint ids named the attempt’s seed is refunded once too', () => {
+    const storage = staleAttemptStorage({ ledger: [{ id: 'buy:hint:7', kind: 'buy', amount: -15000, seq: 98 }, { id: `use:hint:level:${L1}:1`, kind: 'use', amount: 0, seq: 99 }] })
+    const saved = JSON.parse(storage.getItem(STORAGE_KEY))
+    saved.tests[L1].attempts[1].hint = { questionId: levelById(L1).bank[1].id, crossed: [] }
+    storage.setItem(STORAGE_KEY, JSON.stringify(saved))
+    const s = createStore(storage)
+    expect(inventory(s.get()).hints).toBe(1)
+    s.startTest('level', L1)
+    expect(inventory(createStore(storage).get()).hints).toBe(1)
+    expect(ids(s.get()).filter((id) => id.startsWith('refund:'))).toEqual([`refund:hint:level:${L1}:1:stale`])
+  })
+
   it('a locked test cannot start', () => {
     const s = createStore(memoryStorage())
     expect(s.startTest('level', L1)).toBe(null)
@@ -611,7 +710,7 @@ describe('level tests and boss', () => {
     expect(s.useHint('level', L1, a.draw[0].id)).toEqual(crossed)
     expect(s.useHint('level', L1, a.draw[1].id)).toBe(null)
     expect(inventory(s.get()).hints).toBe(1)
-    expect(ids(s.get())).toContain('use:hint:level:w1-ch1:1')
+    expect(ids(s.get())).toContain(`use:hint:level:w1-ch1:1:${a.seed}`)
   })
 
   it('the boss opens when every level test is passed, draws 10, retakes free, pays 75,000 once', () => {

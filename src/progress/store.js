@@ -136,9 +136,9 @@ function repairAttempt(bank, attempt) {
   return out
 }
 
-// Checks every unfinished attempt in records against its bank: void ones are dropped, the
-// rest repaired.
-function checkAttempts(records, bankOf) {
+// Checks every unfinished attempt in records against its bank: void ones are dropped (and
+// listed in voided, with their record key), the rest repaired.
+function checkAttempts(records, bankOf, voided) {
   let out = records
   for (const [key, record] of Object.entries(records)) {
     const bank = bankOf(key)
@@ -150,21 +150,46 @@ function checkAttempts(records, bankOf) {
       if (fixed === attempt) continue
       if (attempts === record.attempts) attempts = { ...record.attempts }
       if (fixed) attempts[n] = fixed
-      else delete attempts[n]
+      else {
+        delete attempts[n]
+        voided.push({ key, attempt })
+      }
     }
     if (attempts !== record.attempts) out = { ...out, [key]: { ...record, attempts } }
   }
   return out
 }
 
+// The ledger id of the hint used on an attempt; seed tells apart attempts redrawn under one number.
+const hintUseId = (kind, key, attempt) => `use:hint:${kind}:${key}:${attempt.n}:${attempt.seed}`
+// Before attempts carried their seed in it, the id stopped at the number.
+const oldHintUseId = (kind, key, attempt) => `use:hint:${kind}:${key}:${attempt.n}`
+const hintRefundId = (kind, key, attempt) => `refund:hint:${kind}:${key}:${attempt.n}:${attempt.seed}`
+
+// Gives back the hint spent on each voided attempt, once: the refund id names the attempt,
+// so tabs that void the same attempt add one entry between them.
+function refundHints(state, kind, voided) {
+  let ledger = state.ledger
+  for (const { key, attempt } of voided) {
+    if (!attempt.hint) continue
+    const spent =
+      has(ledger, hintUseId(kind, key, attempt)) ||
+      (has(ledger, oldHintUseId(kind, key, attempt)) && !ledger.some((e) => e.id.startsWith(`refund:hint:${kind}:${key}:${attempt.n}:`)))
+    if (spent) ledger = addOnce(ledger, { id: hintRefundId(kind, key, attempt), kind: 'refund', amount: 0, seq: nextSeq(ledger) })
+  }
+  return ledger === state.ledger ? state : { ...state, ledger }
+}
+
 // Drops void unfinished attempts so the player draws fresh questions (free: the fee for that
-// attempt number, if any, was already charged); repairs the rest. Returns the same state when
-// nothing changes.
+// attempt number, if any, was already charged) and gives back a hint spent on one; repairs
+// the rest. Returns the same state when nothing changes.
 function dropStaleAttempts(state) {
-  const tests = checkAttempts(state.tests, (key) => levelById(key)?.bank)
-  const bosses = checkAttempts(state.bosses, (key) => bossByWorld(Number(key))?.bank)
+  const voidTests = []
+  const voidBosses = []
+  const tests = checkAttempts(state.tests, (key) => levelById(key)?.bank, voidTests)
+  const bosses = checkAttempts(state.bosses, (key) => bossByWorld(Number(key))?.bank, voidBosses)
   if (tests === state.tests && bosses === state.bosses) return state
-  return { ...state, tests, bosses }
+  return refundHints(refundHints({ ...state, tests, bosses }, 'level', voidTests), 'boss', voidBosses)
 }
 
 // ---- the store ----
@@ -389,7 +414,7 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
         const byRandom = wrong.map((i) => [r(), i]).sort((a, b) => a[0] - b[0])
         const crossed = byRandom.slice(0, count).map(([, i]) => i).sort((a, b) => a - b)
         let next = withAttempt(s, info, { ...attempt, hint: { questionId, crossed } })
-        next = pay(next, `use:hint:${kind}:${id}:${attempt.n}`, 'use', 0)
+        next = pay(next, hintUseId(kind, info.key, attempt), 'use', 0)
         return [next, crossed]
       })
     },
