@@ -275,7 +275,8 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
     reset() {
       // resetAt only moves forward, even if the clock was put back.
       const resetAt = Math.max(now(), (state.resetAt ?? 0) + 1)
-      write({ ...defaultState({ theme: state.theme, looks: state.looks, sound: state.sound }), resetAt })
+      const looks = { ...read()?.looks, ...state.looks } // a look bought in another tab stays bought
+      write({ ...defaultState({ theme: state.theme, looks, sound: state.sound }), resetAt })
     },
 
     settle() {

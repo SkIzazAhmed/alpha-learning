@@ -258,6 +258,18 @@ describe('days and running costs', () => {
     expect(s.get().days).toEqual(days)
   })
 
+  it('a reset in a stale tab keeps a look bought in another tab', () => {
+    const storage = storageWithLedger([{ id: 'seed', kind: 'seed', amount: 200000, seq: 0 }])
+    const a = createStore(storage)
+    const b = createStore(storage)
+    expect(a.buy('look:market')).toBe(true)
+    b.reset() // b never saw the purchase
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)).looks).toEqual({ notebook: true, market: true })
+    a.setSound(true)
+    expect(a.get().looks).toEqual({ notebook: true, market: true })
+    expect(createStore(storage).get()).toMatchObject({ looks: { market: true }, ledger: [] })
+  })
+
   it('settles before recording a play, so the day played last is not skipped wrongly', () => {
     const c = clock()
     const s = createStore(memoryStorage(), { now: c.now })
