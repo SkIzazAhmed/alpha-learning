@@ -21,7 +21,7 @@ Success looks like this: a batchmate who has never used BRAIN plays a few lesson
 
 ## Non-goals
 
-- Accounts, sign-in, cloud sync, leaderboards, comparing players. Progress is private to each browser.
+- Leaderboards and comparing players. Accounts, sign-in, cloud sync and the admin view are now covered by `docs/specs/2026-12-22-accounts-sync-design.md`.
 - Real money of any kind. The fund is a game score.
 - Teaching BRAIN's UI click by click, or connecting to BRAIN.
 

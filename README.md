@@ -6,7 +6,7 @@ Play it at https://alpha-learning-six.vercel.app/
 
 World 1 (chapters 1 to 3 and its boss round) is playable. Worlds 2 to 5 show as coming soon.
 
-The money is pretend and the data in every exercise is made up. Progress stays in your browser; nothing is sent anywhere.
+The money is pretend and the data in every exercise is made up. Out of the box, progress stays in your browser and nothing is sent anywhere. If you turn on accounts (see "Turning on accounts"), players sign in with Google, their progress is kept on every device they use, and the admins you name can see each player's name, email and progress.
 
 ## Rules
 
@@ -84,9 +84,83 @@ npm test -- --run
 npm run e2e
 ```
 
-`npm run e2e` builds the app, serves it on port 4173 and runs the Playwright phone and offline tests. To use a system Chrome instead of Playwright's download, set `PLAYWRIGHT_CHROME` to its path, for example `PLAYWRIGHT_CHROME=/usr/bin/google-chrome npm run e2e`.
+`npm run e2e` builds the app twice and runs the Playwright tests. The normal build is served on port 4173 for the phone and offline tests. A second build, made with `VITE_FAKE_AUTH=1` into `dist-fake/`, is served on port 4174 for the account test: it swaps the real backend for a stand-in that keeps everything in the browser, so signing in, saving, signing out and signing back in can be tested without Supabase. To use a system Chrome instead of Playwright's download, set `PLAYWRIGHT_CHROME` to its path, for example `PLAYWRIGHT_CHROME=/usr/bin/google-chrome npm run e2e`.
 
 `npm run build` writes the site to `dist/`. `vercel.json` holds the settings for hosting it on Vercel.
+
+You need Node.js 22 or newer (`package.json` says so under `engines`).
+
+## Turning on accounts
+
+Until you do this, the game works as before: no sign-in, and progress stays in each browser. Once the two settings in step 7 are in place, everyone has to sign in with Google to play. Anyone with a Google account can sign in. Set aside about half an hour.
+
+### 1. Make a Supabase project
+
+1. Sign up at https://supabase.com and click **New project**. Pick a name, a strong database password (keep it in your password manager) and the region nearest to your players.
+2. When it is ready, open **Project Settings → API** (it may be called **API Keys** or **Data API**). Note down the **Project URL** (it looks like `https://abcd1234.supabase.co`) and the **anon public** key. You need both in step 7.
+
+### 2. Set up the database
+
+1. In Supabase, open the **SQL Editor** and click **New query**.
+2. Open `supabase/migrations/0001_accounts.sql` from this repo, copy all of it, paste it in and click **Run**. It should say "Success".
+
+This makes the tables for players, progress, days played and admins, and locks them down so each player can only read their own data.
+
+### 3. Make a Google sign-in client
+
+1. Go to https://console.cloud.google.com and create a project (any name, for example "AlphaLearn").
+2. Open **APIs & Services → OAuth consent screen** (newer screens call it **Google Auth Platform**). Choose **External**, fill in the app name, your email as the support and developer contact, and save. You only need the basic scopes: `email`, `profile` and `openid`.
+3. Under **Audience** (or **Publishing status**), click **Publish app** so it is **In production**. If you leave it in "Testing", only the test users you list can sign in.
+4. Open **APIs & Services → Credentials → Create credentials → OAuth client ID**. Choose **Web application**.
+5. Under **Authorised JavaScript origins**, add your game's address, for example `https://alpha-learning-six.vercel.app`.
+6. Under **Authorised redirect URIs**, add your Supabase callback address: your Project URL followed by `/auth/v1/callback`, for example `https://abcd1234.supabase.co/auth/v1/callback`. Supabase also shows this exact address on its Google provider page.
+7. Click **Create** and copy the **Client ID** and **Client secret**.
+
+### 4. Turn on Google in Supabase
+
+1. In Supabase, open **Authentication → Providers** (or **Sign In / Providers**) and open **Google**.
+2. Switch it on, paste the Client ID and Client secret, and save.
+3. Switch off the **Email** provider, so Google is the only way in.
+
+The Client secret lives only in Supabase. It never goes in the repo or in Vercel.
+
+### 5. Tell Supabase where the game lives
+
+Open **Authentication → URL Configuration**:
+
+- **Site URL**: your game's address, for example `https://alpha-learning-six.vercel.app`.
+- **Redirect URLs**: add the same address. To sign in while running the game on your own computer, also add `http://localhost:5173`.
+
+### 6. Choose the admins
+
+Admins can open the `/admin` page (there is a link to it in Settings) to see every player's progress and how many people played each day. In the SQL Editor, run one line per admin, with their Google email in lower case:
+
+```sql
+insert into admins values ('you@gmail.com');
+insert into admins values ('friend@gmail.com');
+```
+
+To remove someone later: `delete from admins where email = 'friend@gmail.com';`
+
+### 7. Add the settings to Vercel and redeploy
+
+1. In Vercel, open your project, then **Settings → Environment Variables**. Add two variables for Production (and Preview if you use it):
+   - `VITE_SUPABASE_URL`: the Project URL from step 1.
+   - `VITE_SUPABASE_ANON_KEY`: the anon public key from step 1.
+2. Open **Settings → Build and Deployment** (or **General**) and set **Node.js Version** to **22.x** or newer. The Supabase library needs Node 22.
+3. Open **Deployments**, click the three dots on the latest one and choose **Redeploy**. The settings are only picked up by a new build.
+
+To try accounts on your own computer, put the same two lines in a file called `.env.local` in the project folder (it is git-ignored) and run `npm run dev`.
+
+### 8. Check that the data is locked down
+
+In the SQL Editor, open a new query, paste all of `supabase/tests/policies.sql` and click **Run**. It makes two pretend players, tries to read and change each other's data and the admin view, and then undoes everything. If it finishes without an error, every check passed. If a check fails, it stops with an error that starts with `FAIL:` and says what went wrong.
+
+Then open the game, sign in, finish a lesson, and check that Settings says "Saved".
+
+### About the keys
+
+The anon key is meant to be public: it is built into the game's code that every player downloads, and the database rules from step 2 decide what it can do. The **service role** key (also on the API page) skips all of those rules. Never put the service role key in Vercel, in `.env.local` or anywhere in the repo, and never share it.
 
 ## Add a chapter
 
