@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { validateLevel, validateBoss } from './validate.js'
-import { WORLDS, LEVELS, levelById, worldById, unlockWorlds } from './worlds/index.js'
+import { WORLDS, LEVELS, BOSSES, levelById, worldById, bossByWorld, unlockWorlds } from './worlds/index.js'
 import { makeCall } from '../game/calls.js'
 
 const PERSONAL_ID_DIGESTS = [
@@ -243,8 +243,18 @@ describe('worlds', () => {
     expect(levelById('w1-ch2').book).toEqual({ chapter: 2, page: 7 })
   })
 
+  it('cites Chapter 3 at printed page 13', () => {
+    expect(levelById('w1-ch3').book).toEqual({ chapter: 3, page: 13 })
+  })
+
   it('plays World 1 levels in chapter order', () => {
-    expect(LEVELS.map((l) => l.id)).toEqual(['w1-ch1', 'w1-ch2'])
+    expect(LEVELS.map((l) => l.id)).toEqual(['w1-ch1', 'w1-ch2', 'w1-ch3'])
+  })
+
+  it('looks boss banks up by world, only for available worlds', () => {
+    expect(bossByWorld(1).world).toBe(1)
+    expect(bossByWorld(2)).toBeUndefined()
+    for (const boss of BOSSES) expect(worldById(boss.world).available).toBe(true)
   })
 
   it('gives unlock rules worlds in their shape', () => {
@@ -314,9 +324,55 @@ describe('Chapter 2 trade calls', () => {
   })
 })
 
+describe('Chapter 3 trade calls', () => {
+  const [trailingStop, cutTheAlpha] = levelById('w1-ch3').calls
+  const check = (t, vars, profit) => {
+    expect(t.profit(vars)).toBe(profit)
+    expect(t.working(vars)).toContain(profit ? 'a profit' : 'a loss')
+  }
+
+  it('trailing stop: profit exactly when the price rose further than the exit distance', () => {
+    check(trailingStop, { buy: 80, rise: 40, stop: 10 }, true)
+    check(trailingStop, { buy: 80, rise: 20, stop: 30 }, false)
+    check(trailingStop, { buy: 50, rise: 50, stop: 40 }, true)
+    check(trailingStop, { buy: 100, rise: 10, stop: 50 }, false)
+    expect(trailingStop.working({ buy: 80, rise: 40, stop: 10 })).toContain('$120 − $10 = $110')
+    expect(trailingStop.working({ buy: 80, rise: 40, stop: 10 })).toContain('+$3,000')
+    expect(trailingStop.working({ buy: 80, rise: 20, stop: 30 })).toContain('−$1,000')
+  })
+
+  it('cut the alpha: profit exactly when the high, less the stop and the closing cost, is above $0', () => {
+    check(cutTheAlpha, { peak: 30000, stop: 10000, exit: 2000 }, true)
+    check(cutTheAlpha, { peak: 20000, stop: 20000, exit: 3000 }, false)
+    check(cutTheAlpha, { peak: 50000, stop: 40000, exit: 5000 }, true)
+    check(cutTheAlpha, { peak: 10000, stop: 15000, exit: 1000 }, false)
+    expect(cutTheAlpha.working({ peak: 30000, stop: 10000, exit: 2000 })).toContain('+$18,000')
+    expect(cutTheAlpha.working({ peak: 10000, stop: 15000, exit: 1000 })).toContain('−$6,000')
+  })
+})
+
 describe('content', () => {
   it.each(LEVELS.map((l) => [l.id, l]))('%s passes the validator', (_, level) => {
     expect(validateLevel(level)).toEqual([])
+  })
+
+  it.each(BOSSES.map((b) => [b.world, b]))('world %s boss passes the validator', (_, boss) => {
+    expect(validateBoss(boss)).toEqual([])
+  })
+
+  it('boss question ids are w<world>-boss-qNN and unused by any level', () => {
+    const levelIds = new Set(LEVELS.flatMap((l) => l.bank.map((q) => q.id)))
+    for (const boss of BOSSES) {
+      boss.bank.forEach((q, i) => {
+        expect(q.id).toBe(`w${boss.world}-boss-q${String(i + 1).padStart(2, '0')}`)
+        expect(levelIds.has(q.id)).toBe(false)
+      })
+    }
+  })
+
+  it('the World 1 boss draws on every level of the world', () => {
+    const chapters = new Set(bossByWorld(1).bank.map((q) => q.lesson.split('-l')[0]))
+    expect([...chapters].sort()).toEqual(['w1-ch1', 'w1-ch2', 'w1-ch3'])
   })
 
   it('contains no personal alpha IDs', () => {
@@ -324,7 +380,7 @@ describe('content', () => {
     // Function bodies (call templates) are included as source text, plus sample calls.
     const asText = (_, v) => (typeof v === 'function' ? v.toString() : v)
     const samples = LEVELS.flatMap((l) => l.calls.map((t) => makeCall(t, 0)))
-    const text = JSON.stringify({ WORLDS, LEVELS, samples }, asText)
+    const text = JSON.stringify({ WORLDS, LEVELS, BOSSES, samples }, asText)
     expect(findBlocked(text, PERSONAL_ID_DIGESTS)).toEqual([])
   })
 
