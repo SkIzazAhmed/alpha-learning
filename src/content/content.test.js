@@ -250,6 +250,30 @@ describe('worlds', () => {
   })
 })
 
+describe('Chapter 1 trade calls', () => {
+  const [longShort, readExpression] = levelById('w1-ch1').calls
+  const check = (t, vars, profit) => {
+    expect(t.profit(vars)).toBe(profit)
+    expect(t.working(vars)).toContain(profit ? 'a profit' : 'a loss')
+  }
+
+  it('long A, short B: profit exactly when A beat B, whatever the market did', () => {
+    check(longShort, { size: 20000, a: 3, b: 1 }, true)
+    check(longShort, { size: 20000, a: -2, b: 1 }, false)
+    check(longShort, { size: 30000, a: -1, b: -4 }, true)
+    check(longShort, { size: 30000, a: 4, b: 5 }, false)
+    expect(longShort.working({ size: 20000, a: 3, b: 1 })).toContain('+$400')
+  })
+
+  it('reads the expression sign, then the next move', () => {
+    check(readExpression, { flip: 0, past: 45, now: 55, move: 2 }, true)
+    check(readExpression, { flip: 0, past: 45, now: 55, move: -2 }, false)
+    check(readExpression, { flip: 1, past: 45, now: 55, move: 2 }, false)
+    check(readExpression, { flip: 1, past: 55, now: 45, move: 2 }, true)
+    check(readExpression, { flip: 0, past: 55, now: 45, move: -3 }, true)
+  })
+})
+
 describe('content', () => {
   it.each(LEVELS.map((l) => [l.id, l]))('%s passes the validator', (_, level) => {
     expect(validateLevel(level)).toEqual([])
