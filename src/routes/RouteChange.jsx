@@ -5,10 +5,19 @@ import { LEVELS, levelById, worldById } from '@/content/worlds/index.js'
 const APP = 'AlphaLearn'
 const LESSONS = new Map(LEVELS.flatMap((level) => level.lessons.map((lesson) => [lesson.id, lesson])))
 
+// A path part decoded, or as typed when its % escapes are malformed (such ids match nothing).
+function decodePart(part) {
+  try {
+    return decodeURIComponent(part)
+  } catch {
+    return part
+  }
+}
+
 // The page title for a path; unknown ids fall back to the app name (they redirect home).
 export function titleFor(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/'
-  const parts = path.split('/').slice(1).map(decodeURIComponent)
+  const parts = path.split('/').slice(1).map(decodePart)
   const named = (name) => `${name} · ${APP}`
   if (path === '/shop') return named('Shop')
   if (path === '/settings') return named('Settings')

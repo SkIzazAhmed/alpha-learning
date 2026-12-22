@@ -83,3 +83,17 @@ describe('route changes', () => {
     expect(document.title).toBe('AlphaLearn')
   })
 })
+
+describe('malformed addresses', () => {
+  it('titleFor does not throw on a bad % escape', () => {
+    expect(() => titleFor('/lesson/%E0')).not.toThrow()
+    expect(titleFor('/lesson/%E0')).toBe('AlphaLearn')
+    expect(titleFor('/world/%')).toBe('AlphaLearn')
+  })
+
+  it('a typed address with a bad % escape still shows the app', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    renderAt('/lesson/%E0')
+    expect(await screen.findByRole('heading', { level: 1, name: 'AlphaLearn' })).toBeInTheDocument()
+  })
+})
