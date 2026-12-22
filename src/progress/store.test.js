@@ -385,6 +385,17 @@ describe('level tests and boss', () => {
     expect(fund(s.get())).toBe(before - 1000)
   })
 
+  it('once passed, a practice attempt after a failed practice attempt charges nothing', () => {
+    const s = createStore(memoryStorage())
+    finishLessons(s, L1)
+    passTest(s, L1)
+    const before = fund(s.get())
+    failTest(s, 'level', L1)
+    expect(s.startTest('level', L1).n).toBe(3)
+    expect(fund(s.get())).toBe(before)
+    expect(ids(s.get()).filter((id) => id.startsWith('retake:'))).toEqual([])
+  })
+
   it('a retake draw avoids the previous attempt’s questions', () => {
     const s = createStore(memoryStorage())
     finishLessons(s, L1)

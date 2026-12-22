@@ -253,7 +253,8 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
 
     // kind 'level' (id = level id) or 'boss' (id = world number). Returns the unfinished
     // attempt, or starts the next: { n, seed, createdAt, draw, answers: {}, startedAt: {} }.
-    // A level retake after a fail charges retake:<level>:<n> (may take the fund to $0).
+    // Until the level test is passed, a retake charges retake:<level>:<n> (may take the fund to $0);
+    // after a pass every attempt is free practice.
     startTest(kind, id) {
       const info = testInfo(kind, id)
       if (!info) return null
@@ -268,7 +269,7 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
         const draw = drawQuestions(info.bank, PASS[kind].n, seed, avoid)
         const attempt = { n, seed, createdAt: now(), draw, answers: {}, startedAt: {} }
         let next = withAttempt(s, info, attempt)
-        if (kind === 'level' && last && !last.finished.passed && info.earn(v)) {
+        if (kind === 'level' && last && !recordOf(s, info).passed && info.earn(v)) {
           next = pay(next, `retake:${id}:${n}`, 'retake', payout('retake', info.world))
         }
         return [next, attempt]

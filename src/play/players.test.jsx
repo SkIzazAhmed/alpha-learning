@@ -296,6 +296,23 @@ describe('TestPlayer', () => {
     expect(fund(api.state)).toBe(before)
   })
 
+  it('after a pass, a failed practice attempt offers a free retake and charges nothing', () => {
+    const storage = prepared()
+    renderIn(<TestPlayer kind="level" id={L1} />, storage)
+    for (let i = 0; i < 5; i++) answer(true)
+    cleanup()
+    renderIn(<TestPlayer kind="level" id={L1} />, storage)
+    click('Start retake')
+    for (let i = 0; i < 5; i++) answer(false)
+    click('Retake with new questions')
+    expect(screen.getByText(/a retake is free and pays nothing/)).toBeInTheDocument()
+    expect(screen.queryByText(/costs \$/)).toBeNull()
+    const before = fund(api.state)
+    click('Start retake')
+    expect(screen.getByText('Question 1 of 5')).toBeInTheDocument()
+    expect(fund(api.state)).toBe(before)
+  })
+
   it('nudges at 45 s with the lesson the question comes from', () => {
     renderIn(<TestPlayer kind="level" id={L1} />, prepared())
     const lesson = LESSONS.get(questionOf(attemptOf().draw[0].id).lesson)

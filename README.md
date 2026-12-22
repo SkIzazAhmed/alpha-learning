@@ -31,7 +31,7 @@ Each reward is paid once. Your fund never goes below $0.
 There are three ways to lose money:
 
 1. A wrong trade call costs $2,500.
-2. Retaking a level test after failing it costs $1,000.
+2. Retaking a level test you have not passed yet costs $1,000.
 3. Each day you miss costs 2% of your fund. It is charged the next time you open the app, one day at a time. Days before you first played are never charged.
 
 The loss amounts for calls and retakes grow with the world number too.
@@ -48,7 +48,7 @@ The timer counts up and never runs out. On a trade call, a hint opens after 30 s
 
 - A level test asks 5 questions; get 4 right to pass. The first try is free.
 - A boss round asks 10 questions; get 8 right to clear it. It opens when you have passed every level test in the world. Retakes are free.
-- A retake draws new questions where it can. Retaking a test you already passed is free and pays nothing.
+- A retake draws new questions where it can. Once you have passed a level test, every later attempt is practice: it is free and pays nothing.
 
 ### Streak and freezes
 

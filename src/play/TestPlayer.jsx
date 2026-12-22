@@ -267,7 +267,7 @@ function Retake({ kind, info, last, record, notesTo, onStart, headingRef }) {
   const have = fund(state)
   let cost
   if (kind === 'boss') cost = 'Boss retakes are free.'
-  else if (last.finished.passed) cost = 'You passed already, so a retake is free and pays nothing.'
+  else if (record.passed) cost = 'You passed already, so a retake is free and pays nothing.'
   else cost = `This retake costs ${formatMoney(fee)} from your fund.${have < fee ? ` You have ${formatMoney(have)}, so it takes your fund to $0.` : ''}`
   return (
     <div className="flex flex-col gap-4">
