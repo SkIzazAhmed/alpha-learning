@@ -1,3 +1,4 @@
+import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AccountProvider } from '@/sync/AccountProvider.jsx'
 import { ThemeProvider } from '@/themes/ThemeProvider.jsx'
@@ -10,8 +11,11 @@ import Test from '@/routes/Test.jsx'
 import Boss from '@/routes/Boss.jsx'
 import Shop from '@/routes/Shop.jsx'
 import Settings from '@/routes/Settings.jsx'
-import Admin from '@/routes/Admin.jsx'
 import RouteChange from '@/routes/RouteChange.jsx'
+import Page from '@/routes/Page.jsx'
+
+// Loaded on demand: its charts library is large, and only admins open it.
+const Admin = lazy(() => import('@/routes/Admin.jsx'))
 
 // remote: the accounts backend; left out, it comes from the build's settings (none: R1, no sign-in).
 export default function App({ storage, now, remote }) {
@@ -29,7 +33,7 @@ export default function App({ storage, now, remote }) {
           <Route path="/lesson/:id" element={<Lesson />} />
           <Route path="/shop" element={<Shop />} />
           <Route path="/settings" element={<Settings />} />
-          <Route path="/admin" element={<Admin />} />
+          <Route path="/admin" element={<Page><Admin /></Page>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ThemeProvider>

@@ -21,6 +21,7 @@ export function titleFor(pathname) {
   const named = (name) => `${name} · ${APP}`
   if (path === '/shop') return named('Shop')
   if (path === '/settings') return named('Settings')
+  if (path === '/admin') return named('Admin')
   const [section, id, sub, n] = parts
   if (section === 'world') {
     const world = /^\d+$/.test(id ?? '') ? worldById(Number(id)) : undefined

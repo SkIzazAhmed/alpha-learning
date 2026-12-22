@@ -18,22 +18,26 @@ const localDay = (key) => {
 }
 const shortDate = (time) => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
+// Summaries are written by players' own browsers, so nothing in them is taken on trust.
+const levelsOf = (summary) => (Array.isArray(summary?.levelsPassed) ? summary.levelsPassed : [])
+const dayOf = (value) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null)
+
 // One table row from a player's profile and summary (null until they have saved progress).
 function toRow(player, yesterday) {
   const summary = player.summary ?? {}
-  const passed = summary.levelsPassed ?? []
   const seen = player.last_seen_at ? Date.parse(player.last_seen_at) : 0
-  const played = summary.lastPlayed ? localDay(summary.lastPlayed) : 0
+  const lastPlayed = dayOf(summary.lastPlayed)
+  const played = lastPlayed ? localDay(lastPlayed) : 0
   return {
     id: player.user_id,
     name: player.name ?? '',
     email: player.email ?? '',
     furthest: LEVELS.findIndex((level) => level.id === summary.furthest),
     furthestTitle: levelById(summary.furthest)?.title ?? 'Not started',
-    passed: passed.filter(levelById).length,
-    fund: summary.fund ?? null,
+    passed: levelsOf(summary).filter(levelById).length,
+    fund: Number.isFinite(summary.fund) ? summary.fund : null,
     // The stored streak is as of the player's last push, so an old one has lapsed since.
-    streak: summary.lastPlayed >= yesterday ? summary.streak : 0,
+    streak: lastPlayed >= yesterday && Number.isFinite(summary.streak) ? summary.streak : 0,
     lastActive: Math.max(seen, played),
   }
 }
@@ -153,23 +157,26 @@ function Bars({ title, column, data, height, sideways = false }) {
           <Bar dataKey="players" fill="var(--chart-1)" isAnimationActive={false} />
         </BarChart>
       </div>
-      <table className="sr-only">
-        <caption>{title}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{column}</th>
-            <th scope="col">Players</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((d) => (
-            <tr key={d.label}>
-              <th scope="row">{d.label}</th>
-              <td>{d.players}</td>
+      {/* A table ignores sr-only's 1px width, so the box around it is hidden instead. */}
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{column}</th>
+              <th scope="col">Players</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.map((d) => (
+              <tr key={d.label}>
+                <th scope="row">{d.label}</th>
+                <td>{d.players}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }
@@ -222,7 +229,7 @@ function Dashboard({ remote }) {
   })
   const passed = LEVELS.map((level) => ({
     label: level.title,
-    players: loaded.players.filter((p) => p.summary?.levelsPassed?.includes(level.id)).length,
+    players: loaded.players.filter((p) => levelsOf(p.summary).includes(level.id)).length,
   }))
 
   return (
@@ -241,7 +248,7 @@ export default function Admin() {
 
   let body
   if (adminCheck === 'pending') body = <Loading />
-  else if (adminCheck === 'offline') body = <LoadError onRetry={recheckAdmin} />
+  else if (adminCheck === 'failed') body = <LoadError onRetry={recheckAdmin} />
   else if (!isAdmin) body = <p className="text-base">This page is for admins.</p>
   else body = <Dashboard remote={remote} />
 

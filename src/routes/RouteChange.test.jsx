@@ -34,6 +34,7 @@ describe('titleFor', () => {
     expect(titleFor('/')).toBe('AlphaLearn')
     expect(titleFor('/shop')).toBe('Shop · AlphaLearn')
     expect(titleFor('/settings')).toBe('Settings · AlphaLearn')
+    expect(titleFor('/admin')).toBe('Admin · AlphaLearn')
     expect(titleFor('/world/1')).toBe('World 1: Getting started · AlphaLearn')
     expect(titleFor('/world/1/boss')).toBe('Boss round · World 1 · AlphaLearn')
     expect(titleFor('/level/w1-ch1')).toBe('Chapter 1: Introduction to alpha design · AlphaLearn')

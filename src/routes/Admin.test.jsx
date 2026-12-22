@@ -93,10 +93,13 @@ describe('admin page access', () => {
     expect(screen.queryByText('This page is for admins.')).toBeNull()
   })
 
-  it('offers to try again when the admin check could not reach the server', async () => {
+  it.each([
+    ['could not reach the server', Object.assign(new Error('Offline'), { offline: true })],
+    ['failed on the server', new Error('boom')],
+  ])('offers to try again when the admin check %s', async (_, error) => {
     const remote = fake()
     const check = remote.isAdmin
-    remote.isAdmin = vi.fn(check).mockRejectedValueOnce(Object.assign(new Error('Offline'), { offline: true }))
+    remote.isAdmin = vi.fn(check).mockRejectedValueOnce(error)
     renderAdmin(remote)
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load players. Check your connection and try again.")
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -146,6 +149,33 @@ describe('players table', () => {
     expect(screen.getByText('No players match.')).toBeInTheDocument()
   })
 
+  it('copes with a malformed summary written by a client', async () => {
+    const players = [
+      {
+        user_id: 'x',
+        name: 'Odd One',
+        email: 'odd@example.com',
+        last_seen_at: null,
+        summary: { fund: '999', streak: 'lots', levelsPassed: `${L1.id},${L2.id}`, furthest: 7, lastPlayed: 20261221 },
+      },
+      {
+        user_id: 'y',
+        name: 'Worse One',
+        email: 'worse@example.com',
+        last_seen_at: null,
+        summary: { fund: null, streak: 2, levelsPassed: { length: 3 }, lastPlayed: 'yesterday' },
+      },
+    ]
+    renderAdmin(fake({ players }))
+    const table = await playersTable()
+    expect(bodyRows(table).map(cells)).toEqual([
+      ['Odd One', 'odd@example.com', 'Not started', '0', '—', '0', 'Never'],
+      ['Worse One', 'worse@example.com', 'Not started', '0', '—', '0', 'Never'],
+    ])
+    const stops = screen.getByRole('table', { name: 'Where people stop: players who passed each level' })
+    expect(bodyRows(stops).map((row) => cells(row)[1])).toEqual(['0', '0', '0'])
+  })
+
   it('reads the rows the remote holds', async () => {
     const remote = createFakeRemote({
       user: me,
@@ -179,6 +209,18 @@ describe('charts', () => {
       [L2.title, '1'],
       [L3.title, '0'],
     ])
+  })
+})
+
+describe('narrow screens', () => {
+  // A table ignores sr-only's 1px width, so the hiding goes on a box around it.
+  it('hides the chart tables with a wrapper, so they cannot widen the page', async () => {
+    renderAdmin(fake())
+    for (const name of ['Players active each day, last 30 days', 'Where people stop: players who passed each level']) {
+      const table = await screen.findByRole('table', { name })
+      expect(table).not.toHaveClass('sr-only')
+      expect(table.parentElement).toHaveClass('sr-only')
+    }
   })
 })
 

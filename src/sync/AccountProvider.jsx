@@ -26,7 +26,7 @@ const OFF = {
 const AccountContext = createContext(OFF)
 
 // { mode: 'off' | 'on', user, loading, signIn, signOut(force?) -> 'done' | 'unsaved', status, isAdmin,
-//   adminCheck: 'pending' | 'offline' | 'done', recheckAdmin, remote }
+//   adminCheck: 'pending' | 'failed' | 'done', recheckAdmin, remote }
 export const useAccount = () => useContext(AccountContext)
 
 function memoryStorage() {
@@ -99,7 +99,7 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
   const [remote, setRemote] = useState(given ?? null)
   const [user, setUser] = useState(undefined) // undefined until the session is known
   // The admin answer belongs to the account it was asked for, so it never carries over a switch.
-  const [admin, setAdmin] = useState({ id: null, yes: false, offline: false })
+  const [admin, setAdmin] = useState({ id: null, yes: false, failed: false })
   const [adminAttempt, setAdminAttempt] = useState(0)
   const [loadFailed, setLoadFailed] = useState(false)
   const [attempt, setAttempt] = useState(0) // loads tried again after a failure
@@ -151,7 +151,7 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
 
   const userId = user?.id ?? null
   const isAdmin = !!userId && admin.id === userId && admin.yes
-  const adminCheck = admin.id !== userId ? 'pending' : admin.offline ? 'offline' : 'done'
+  const adminCheck = admin.id !== userId ? 'pending' : admin.failed ? 'failed' : 'done'
 
   // However the session ended or changed (another tab, an expired refresh, a different player),
   // the previous account's progress leaves this browser. This runs after the old account's
@@ -174,8 +174,8 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
     if (!remote || !userId) return undefined
     let live = true
     remote.isAdmin().then(
-      (yes) => live && setAdmin({ id: userId, yes: yes === true, offline: false }),
-      (error) => live && setAdmin({ id: userId, yes: false, offline: !!error?.offline }),
+      (yes) => live && setAdmin({ id: userId, yes: yes === true, failed: false }),
+      () => live && setAdmin({ id: userId, yes: false, failed: true }),
     )
     return () => {
       live = false
@@ -183,7 +183,7 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
   }, [remote, userId, adminAttempt])
 
   const recheckAdmin = useCallback(() => {
-    setAdmin({ id: null, yes: false, offline: false })
+    setAdmin({ id: null, yes: false, failed: false })
     setAdminAttempt((n) => n + 1)
   }, [])
 
