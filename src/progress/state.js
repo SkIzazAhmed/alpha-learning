@@ -12,7 +12,7 @@ const emptyDays = () => ({
   settledThrough: null,
   coveredThrough: null,
   streak: 0,
-  played: {}, // day -> { lessons: [lessonId] }
+  played: {}, // every day played -> { lessons: [lessonId] }
 })
 
 export const defaultState = ({ theme = 'notebook', looks = { notebook: true }, sound = false } = {}) => ({

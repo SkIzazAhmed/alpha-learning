@@ -279,7 +279,7 @@ describe('days and running costs', () => {
     expect(charged).toHaveLength(19)
     c.days(-20) // fixed: Dec 3 again
     s.completeLesson('w1-ch1-l1')
-    expect(s.get().days).toMatchObject({ lastPlayed: '2026-12-03', coveredThrough: '2026-12-03', settledThrough: '2026-12-02', streak: 3 })
+    expect(s.get().days).toMatchObject({ lastPlayed: '2026-12-03', coveredThrough: '2026-12-03', settledThrough: '2026-12-22', streak: 3 })
     c.days(1)
     s.settle()
     s.completeLesson('w1-ch1-l2')
@@ -295,7 +295,7 @@ describe('days and running costs', () => {
     const charged = runIds(s)
     c.days(-19) // fixed: Dec 4
     s.completeLesson('w1-ch1-l2')
-    expect(s.get().days).toMatchObject({ lastPlayed: '2026-12-04', coveredThrough: '2026-12-04', settledThrough: '2026-12-03', streak: 1 })
+    expect(s.get().days).toMatchObject({ lastPlayed: '2026-12-04', coveredThrough: '2026-12-04', settledThrough: '2026-12-22', streak: 1 })
     c.days(1)
     s.completeLesson('w1-ch1-l3')
     expect(s.get().days.streak).toBe(2)
@@ -303,7 +303,8 @@ describe('days and running costs', () => {
     const fundBefore = fund(s.get())
     c.days(22) // Dec 27: Dec 6 to 22 were charged already, only Dec 24 to 26 are new
     s.settle()
-    expect(runIds(s).slice(charged.length)).toEqual(['run:2026-12-23', 'run:2026-12-24', 'run:2026-12-25', 'run:2026-12-26'])
+    // Dec 23 was played (on the wrong date), so it stays free.
+    expect(runIds(s).slice(charged.length)).toEqual(['run:2026-12-24', 'run:2026-12-25', 'run:2026-12-26'])
     expect(new Set(runIds(s)).size).toBe(runIds(s).length)
     expect(s.get().days).toMatchObject({ streak: 0, settledThrough: '2026-12-26' })
     expect(s.get().notices.at(-1).text).toContain(`${runIds(s).length - charged.length} days missed`)
@@ -348,6 +349,51 @@ describe('days and running costs', () => {
     a.completeLesson('w1-ch1-l1')
     b.completeLesson('w1-ch1-l2')
     expect(b.get().days).toMatchObject({ lastPlayed: '2026-12-03', streak: 3 })
+  })
+
+  it('playing on a clock put back charges no played day and keeps the streak', () => {
+    const c = clock()
+    const s = createStore(memoryStorage(), { now: c.now })
+    const lessons = [...levelById(L1).lessons, ...levelById(L2).lessons].map((l) => l.id)
+    for (let i = 0; i < 6; i++) {
+      if (i) c.days(1)
+      s.completeLesson(lessons[i])
+    }
+    c.days(-5) // Dec 1 again
+    s.completeLesson(lessons[0])
+    expect(s.get().days.settledThrough).toBe('2026-12-05')
+    c.days(6) // Dec 7
+    s.settle()
+    s.completeLesson(lessons[1])
+    expect(runIds(s)).toEqual([])
+    expect(s.get().days).toMatchObject({ lastPlayed: '2026-12-07', streak: 7 })
+  })
+
+  it('a day played with only a test is not charged after a westward move that skips a day', () => {
+    const c = clock()
+    const s = createStore(memoryStorage(), { now: c.now })
+    finishLessons(s, L1) // Dec 1
+    c.days(2)
+    failTest(s, 'level', L1) // Dec 3: no lesson, still a played day
+    expect(s.get().days.played['2026-12-03']).toEqual({ lessons: [] })
+    c.days(-1) // west: Dec 2, a day not played before
+    s.completeLesson('w1-ch1-l1')
+    c.days(3) // Dec 5, with Dec 4 skipped
+    s.completeLesson('w1-ch1-l1')
+    expect(runIds(s)).toEqual(['run:2026-12-02', 'run:2026-12-04'])
+    expect(s.get().days.settledThrough).toBe('2026-12-04')
+  })
+
+  it('freezes spent while the clock was ahead still cover the real days', () => {
+    const c = clock()
+    const s = createStore(storageWithLedger([{ id: 'seed', kind: 'seed', amount: 200000, seq: 0 }]), { now: c.now })
+    s.completeLesson('w1-ch1-l1')
+    expect([s.buy('freeze'), s.buy('freeze')]).toEqual([true, true])
+    c.days(20)
+    s.settle()
+    c.days(-17) // Dec 4: Dec 2 and 3 were frozen
+    s.completeLesson('w1-ch1-l2')
+    expect(s.get().days.streak).toBe(2)
   })
 
   it('a reset in a stale tab keeps a look bought in another tab', () => {

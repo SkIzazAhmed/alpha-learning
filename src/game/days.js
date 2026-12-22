@@ -26,10 +26,10 @@ export const MAX_SETTLE_DAYS = 400
 
 // Charges or freezes every missed day after settledThrough and before today, at most
 // MAX_SETTLE_DAYS of them per call (the next call goes on from there).
-// A day is missed when it is on or after firstDay and is not lastPlayed. ids holds the ledger
-// ids so far: a day already charged or frozen (see rewindDays) is not charged or frozen again.
-export function settleDays(days, today, fundBefore, seqStart, ids = new Set()) {
-  const { settledThrough, firstDay, lastPlayed, coveredThrough, streak } = days
+// A day is missed when it is on or after firstDay and was not played (lastPlayed, or in played).
+// settledThrough never moves back, so no day is charged or frozen twice.
+export function settleDays(days, today, fundBefore, seqStart) {
+  const { settledThrough, firstDay, lastPlayed, coveredThrough, streak, played = {} } = days
   const same = { settledThrough, streak, coveredThrough, frozen: [], entries: [] }
   if (!firstDay || (settledThrough && today <= settledThrough)) return same
 
@@ -45,12 +45,9 @@ export function settleDays(days, today, fundBefore, seqStart, ids = new Set()) {
   const end = daysBetween(start, today) > MAX_SETTLE_DAYS ? addDays(start, MAX_SETTLE_DAYS) : today
   for (let d = start; d < end; d = addDays(d, 1)) {
     if (d === lastPlayed) continue
-    if (ids.has('use:freeze:' + d)) {
+    // Played before the clock moved back and lastPlayed was re-anchored.
+    if (played[d]) {
       covered = d
-      continue
-    }
-    if (ids.has('run:' + d)) {
-      nextStreak = 0
       continue
     }
     if (freezes > 0) {
@@ -67,23 +64,21 @@ export function settleDays(days, today, fundBefore, seqStart, ids = new Set()) {
   return { settledThrough: addDays(end, -1), streak: nextStreak, coveredThrough: covered, frozen, entries }
 }
 
-// Stored days reach today or later only when the clock was ahead. Called before a play, this
-// moves them back so the days from the last real play on can be settled and played again.
-// playStreak is the streak as of lastPlayed, before any later settling ended it.
-export function rewindDays(days, today) {
-  const { firstDay, lastPlayed, coveredThrough, settledThrough, streak, playStreak = streak } = days
+// Stored days reach today or later only when the clock has moved back (it was ahead, or a trip
+// west). Called before a play, this changes only what the streak needs: settledThrough stays.
+// playStreak is the streak as of lastPlayed, before any later settling ended it; frozen holds
+// the days a streak freeze was used on.
+export function rewindDays(days, today, frozen = new Set()) {
+  const { firstDay, lastPlayed, coveredThrough, settledThrough, streak, playStreak = streak, played = {} } = days
   if (!(lastPlayed > today || coveredThrough > today || settledThrough >= today)) return days
-  const playedAhead = lastPlayed > today
-  const anchor = lastPlayed && !playedAhead ? lastPlayed : today
-  return {
-    ...days,
-    firstDay: firstDay > today ? today : firstDay,
-    lastPlayed: playedAhead ? today : lastPlayed,
-    coveredThrough: anchor,
-    settledThrough: addDays(anchor, -1),
-    // A play on the wrong date has replaced the earlier streak, so keep the one there is.
-    streak: playedAhead ? streak : playStreak,
+  // Played on a later date and never on this one: count on from today.
+  if (lastPlayed > today && !played[today]) {
+    return { ...days, firstDay: firstDay > today ? today : firstDay, lastPlayed: today, coveredThrough: today, streak: playStreak }
   }
+  // Otherwise coverage runs from the last play over the played and frozen days that follow it.
+  let covered = lastPlayed
+  for (let d = covered && addDays(covered, 1); d && d < today && (played[d] || frozen.has(d)); d = addDays(d, 1)) covered = d
+  return { ...days, coveredThrough: covered, streak: playStreak }
 }
 
 // First play of a day extends the streak when yesterday was played or frozen; else it restarts at 1.

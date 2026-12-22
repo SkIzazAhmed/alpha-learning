@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dayKey, addDays, daysBetween, settleDays, recordPlay, MAX_SETTLE_DAYS } from './days.js'
+import { dayKey, addDays, daysBetween, settleDays, recordPlay, rewindDays, MAX_SETTLE_DAYS } from './days.js'
 import { MAX_FREEZES } from './money.js'
 
 const base = { settledThrough: '2026-03-01', firstDay: '2026-01-01', lastPlayed: '2026-03-01', coveredThrough: '2026-03-01', streak: 5, freezes: 0 }
@@ -97,18 +97,11 @@ describe('settleDays', () => {
     expect(played.streak).toBe(5)
   })
 
-  it('leaves alone a day already charged, and ends the streak', () => {
-    const r = settleDays({ ...base, freezes: 1 }, '2026-03-04', 100000, 0, new Set(['run:2026-03-02']))
-    expect(r.frozen).toEqual(['2026-03-03'])
-    expect(r.entries).toEqual([])
-    expect(r.streak).toBe(0)
-  })
-
-  it('counts a day already frozen as covered without using another freeze', () => {
-    const r = settleDays({ ...base, freezes: 1 }, '2026-03-04', 100000, 0, new Set(['use:freeze:2026-03-02']))
-    expect(r.frozen).toEqual(['2026-03-03'])
-    expect(r.entries).toEqual([])
-    expect(r).toMatchObject({ streak: 5, coveredThrough: '2026-03-03' })
+  it('never charges a day that was played, and counts it as covered', () => {
+    const played = { '2026-03-03': { lessons: [] } }
+    const r = settleDays({ ...base, played }, '2026-03-05', 100000, 0)
+    expect(r.entries.map((e) => e.id)).toEqual(['run:2026-03-02', 'run:2026-03-04'])
+    expect(settleDays({ ...base, played }, '2026-03-04', 100000, 0).coveredThrough).toBe('2026-03-03')
   })
 
   it('does nothing when today is before or on settledThrough (clock went back)', () => {
@@ -167,5 +160,44 @@ describe('recordPlay', () => {
   it('changes nothing on a second play the same day', () => {
     const d = { lastPlayed: '2026-03-04', coveredThrough: '2026-03-04', streak: 2 }
     expect(recordPlay(d, '2026-03-04')).toEqual(d)
+  })
+})
+
+describe('days played with a clock that moves back', () => {
+  // Plays on each date in turn, as the store does: rewind, settle, record.
+  function playOn(dates) {
+    let days = { firstDay: null, lastPlayed: null, settledThrough: null, coveredThrough: null, streak: 0, played: {} }
+    const charged = []
+    for (const today of dates) {
+      const before = rewindDays(days, today)
+      const r = settleDays({ ...before, freezes: 0 }, today, 100000, 0)
+      for (const e of r.entries) {
+        const day = e.id.slice('run:'.length)
+        expect(before.played[day]).toBeUndefined()
+        charged.push(day)
+      }
+      const settled = { ...before, settledThrough: r.settledThrough, streak: r.streak, coveredThrough: r.coveredThrough }
+      // Never a negative span: what is settled stays settled.
+      if (days.settledThrough) expect(settled.settledThrough >= days.settledThrough).toBe(true)
+      const p = recordPlay(settled, today)
+      days = { ...settled, ...p, playStreak: p.streak, firstDay: settled.firstDay ?? today, played: { ...settled.played, [today]: { lessons: [] } } }
+    }
+    expect(new Set(charged).size).toBe(charged.length)
+    return { days, charged }
+  }
+  const dec = (...ns) => ns.map((n) => `2026-12-${String(n).padStart(2, '0')}`)
+
+  it('charges nothing and keeps the streak after playing on a clock put back', () => {
+    const { days, charged } = playOn(dec(1, 2, 3, 4, 5, 6, 1, 7))
+    expect(charged).toEqual([])
+    expect(days.streak).toBe(7)
+  })
+
+  it('never charges a played day after a play on an earlier day that was not played', () => {
+    expect(playOn(dec(1, 3, 2, 5)).charged).toEqual(dec(2, 4))
+  })
+
+  it('charges no day twice over many clock moves', () => {
+    playOn(dec(1, 2, 20, 3, 4, 9, 2, 25, 5, 28, 1, 30))
   })
 })

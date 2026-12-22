@@ -50,12 +50,11 @@ const pay = (state, id, kind, amount) => ({ ...state, ledger: addOnce(state.ledg
 // Charges or freezes the missed days before today and leaves a notice saying so.
 function settleState(state, today) {
   const { days, ledger } = state
-  const ids = new Set(ledger.map((entry) => entry.id))
-  const r = settleDays({ ...days, freezes: inventory(state).freezes }, today, fundOf(ledger), nextSeq(ledger), ids)
+  const r = settleDays({ ...days, freezes: inventory(state).freezes }, today, fundOf(ledger), nextSeq(ledger))
   if (r.settledThrough === days.settledThrough) return state
   let next = ledger
   for (const entry of r.entries) next = addOnce(next, entry)
-  for (const day of r.frozen) next = addOnce(next, { id: `use:freeze:${day}`, kind: 'use', amount: 0, seq: nextSeq(next) })
+  for (const day of r.frozen) next = addOnce(next, { id: FREEZE_USE + day, kind: 'use', amount: 0, seq: nextSeq(next) })
   const parts = []
   if (r.entries.length) {
     const charged = -r.entries.reduce((sum, entry) => sum + entry.amount, 0)
@@ -69,14 +68,18 @@ function settleState(state, today) {
   return { ...state, ledger: next, notices, days: { ...days, settledThrough, streak, coveredThrough } }
 }
 
-// Undoes dates left by a clock that was ahead, settles (settleDays only skips the last day
-// played), then marks today played.
+const FREEZE_USE = 'use:freeze:'
+
+// Recovers from a clock that moved back, settles, then marks today played. Every day played is
+// kept in days.played (with no lessons for a test or call), so settling never charges it.
 function playToday(state, today, lessonId) {
-  const settled = settleState({ ...state, days: rewindDays(state.days, today) }, today)
+  const frozen = new Set(state.ledger.filter((e) => e.id.startsWith(FREEZE_USE)).map((e) => e.id.slice(FREEZE_USE.length)))
+  const settled = settleState({ ...state, days: rewindDays(state.days, today, frozen) }, today)
   const played = recordPlay(settled.days, today)
   const days = { ...settled.days, ...played, playStreak: played.streak, firstDay: settled.days.firstDay ?? today }
   const done = days.played[today]?.lessons ?? []
-  if (lessonId && !done.includes(lessonId)) days.played = { ...days.played, [today]: { lessons: [...done, lessonId] } }
+  const lessons = lessonId && !done.includes(lessonId) ? [...done, lessonId] : done
+  days.played = { ...days.played, [today]: { lessons } }
   return { ...settled, days }
 }
 
