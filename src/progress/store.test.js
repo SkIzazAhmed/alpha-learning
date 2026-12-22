@@ -1,0 +1,497 @@
+import { describe, it, expect } from 'vitest'
+import { createStore, STORAGE_KEY, fund, view, levelStatus, todayGoal, inventory } from './store.js'
+import { levelById, bossByWorld } from '@/content/worlds/index.js'
+import { makeCall } from '@/game/calls.js'
+
+function memoryStorage() {
+  const m = new Map()
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => void m.set(k, String(v)),
+    removeItem: (k) => void m.delete(k),
+  }
+}
+
+// A clock the test moves by hand; starts 2026-12-01 10:00 local time.
+function clock() {
+  let t = new Date(2026, 11, 1, 10).getTime()
+  return {
+    now: () => t,
+    add: (ms) => void (t += ms),
+    days: (n) => void (t += n * 86400000),
+  }
+}
+
+// A saved state whose ledger already holds the given entries.
+function storageWithLedger(entries) {
+  const s = memoryStorage()
+  const state = { ...createStore(s).get(), ledger: entries }
+  s.setItem(STORAGE_KEY, JSON.stringify(state))
+  return s
+}
+
+const ids = (state) => state.ledger.map((e) => e.id)
+const L1 = 'w1-ch1'
+const L2 = 'w1-ch2'
+
+function finishLessons(store, levelId) {
+  for (const lesson of levelById(levelId).lessons) store.completeLesson(lesson.id)
+}
+
+function passTest(store, levelId) {
+  const bank = levelById(levelId).bank
+  const attempt = store.startTest('level', levelId)
+  for (const d of attempt.draw) store.answerTest('level', levelId, d.id, bank.find((q) => q.id === d.id).answer)
+  return store.finishTest('level', levelId)
+}
+
+function failTest(store, kind, id) {
+  const bank = kind === 'level' ? levelById(id).bank : bossByWorld(id).bank
+  const attempt = store.startTest(kind, id)
+  for (const d of attempt.draw) {
+    const q = bank.find((x) => x.id === d.id)
+    store.answerTest(kind, id, d.id, (q.answer + 1) % q.options.length)
+  }
+  return store.finishTest(kind, id)
+}
+
+describe('store basics', () => {
+  it('starts at version 1 with $10,000 and the notebook look', () => {
+    const s = createStore(memoryStorage())
+    expect(s.get()).toMatchObject({ version: 1, theme: 'notebook', looks: { notebook: true }, sound: false })
+    expect(fund(s.get())).toBe(10000)
+  })
+
+  it('ignores saved data of another version', () => {
+    const storage = memoryStorage()
+    storage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, theme: 'scope', awards: {} }))
+    expect(createStore(storage).get()).toMatchObject({ version: 1, theme: 'notebook', ledger: [] })
+  })
+
+  it('reset keeps theme, looks and sound and clears the rest', () => {
+    const storage = storageWithLedger([{ id: 'seed', kind: 'seed', amount: 200000, seq: 0 }])
+    const s = createStore(storage)
+    s.buy('look:scope')
+    s.setTheme('scope')
+    s.setSound(true)
+    s.completeLesson('w1-ch1-l1')
+    s.reset()
+    expect(s.get()).toMatchObject({ theme: 'scope', looks: { notebook: true, scope: true }, sound: true, ledger: [], lessons: {} })
+    expect(createStore(storage).get().theme).toBe('scope')
+  })
+
+  it('notifies subscribers', () => {
+    const s = createStore(memoryStorage())
+    let calls = 0
+    const off = s.subscribe(() => calls++)
+    s.setSound(true)
+    off()
+    s.setSound(false)
+    expect(calls).toBe(1)
+  })
+})
+
+describe('lessons', () => {
+  it('a lesson pays once, with its puzzle bonus', () => {
+    const s = createStore(memoryStorage())
+    s.completeLesson('w1-ch1-l1')
+    s.completeLesson('w1-ch1-l1')
+    expect(ids(s.get())).toEqual(['lesson:w1-ch1-l1', 'puzzle:w1-ch1-l1'])
+    expect(fund(s.get())).toBe(10000 + 1000 + 1500)
+  })
+
+  it('a lesson with no order or match activity pays no puzzle', () => {
+    const s = createStore(memoryStorage())
+    s.completeLesson('w1-ch1-l2')
+    expect(ids(s.get())).toEqual(['lesson:w1-ch1-l2'])
+  })
+
+  it('records completed activities', () => {
+    const s = createStore(memoryStorage())
+    s.completeActivity('w1-ch1-l1', 1)
+    s.completeActivity('w1-ch1-l1', 9)
+    expect(s.get().activities).toEqual({ 'w1-ch1-l1': { 1: true } })
+  })
+
+  it('a lesson finished while its level cannot earn is done, pays $0, and pays once when finished after unlock', () => {
+    const s = createStore(memoryStorage())
+    s.completeLesson('w1-ch2-l1')
+    expect(s.get().lessons['w1-ch2-l1']).toBe(true)
+    expect(fund(s.get())).toBe(10000)
+    finishLessons(s, L1)
+    passTest(s, L1)
+    const before = fund(s.get())
+    s.completeLesson('w1-ch2-l1')
+    s.completeLesson('w1-ch2-l1')
+    expect(fund(s.get()) - before).toBe(1000 + 1500)
+  })
+
+  it('counts lessons toward the daily goal of 2', () => {
+    const c = clock()
+    const s = createStore(memoryStorage(), { now: c.now })
+    s.completeLesson('w1-ch1-l1')
+    s.completeLesson('w1-ch1-l1')
+    expect(todayGoal(s.get(), '2026-12-01')).toEqual({ done: 1, goal: 2, met: false })
+    s.completeLesson('w1-ch1-l2')
+    expect(todayGoal(s.get(), '2026-12-01')).toEqual({ done: 2, goal: 2, met: true })
+    expect(todayGoal(s.get(), '2026-12-02').done).toBe(0)
+  })
+})
+
+describe('days and running costs', () => {
+  it('charges 2% per missed day, day by day, and notes it', () => {
+    const c = clock()
+    const s = createStore(memoryStorage(), { now: c.now })
+    s.completeLesson('w1-ch1-l2') // fund 11,000 on 12-01
+    c.days(3)
+    s.settle()
+    expect(ids(s.get()).filter((id) => id.startsWith('run:'))).toEqual(['run:2026-12-02', 'run:2026-12-03'])
+    expect(fund(s.get())).toBe(11000 - 220 - 216)
+    expect(s.get().notices.at(-1).text).toMatch(/2 days/)
+    expect(s.get().days.streak).toBe(0)
+  })
+
+  it('never charges before the first day played', () => {
+    const c = clock()
+    const s = createStore(memoryStorage(), { now: c.now })
+    s.settle()
+    c.days(5)
+    s.settle()
+    expect(s.get().ledger).toEqual([])
+  })
+
+  it('clock jumps back: settle is a no-op and nothing is charged twice', () => {
+    const c = clock()
+    const s = createStore(memoryStorage(), { now: c.now })
+    s.completeLesson('w1-ch1-l2')
+    c.days(4)
+    s.settle()
+    const after = s.get().ledger.length
+    c.days(-3)
+    s.settle()
+    expect(s.get().ledger.length).toBe(after)
+    c.days(3)
+    s.settle()
+    s.settle()
+    expect(s.get().ledger.length).toBe(after)
+    expect(new Set(ids(s.get())).size).toBe(after)
+  })
+
+  it('settles before recording a play, so the day played last is not skipped wrongly', () => {
+    const c = clock()
+    const s = createStore(memoryStorage(), { now: c.now })
+    s.completeLesson('w1-ch1-l1')
+    c.days(2)
+    s.completeLesson('w1-ch1-l2') // no settle() call in between
+    expect(ids(s.get())).toContain('run:2026-12-02')
+    expect(s.get().days).toMatchObject({ lastPlayed: '2026-12-03', streak: 1 })
+  })
+
+  it('a held freeze covers a missed day, is used up and keeps the streak', () => {
+    const c = clock()
+    const storage = storageWithLedger([{ id: 'seed', kind: 'seed', amount: 100000, seq: 0 }])
+    const s = createStore(storage, { now: c.now })
+    s.buy('freeze')
+    s.completeLesson('w1-ch1-l2')
+    c.days(1)
+    s.completeLesson('w1-ch1-l1')
+    expect(s.get().days.streak).toBe(2)
+    c.days(2)
+    s.completeLesson('w1-ch1-l3')
+    expect(ids(s.get())).toContain('use:freeze:2026-12-03')
+    expect(ids(s.get()).some((id) => id.startsWith('run:'))).toBe(false)
+    expect(inventory(s.get()).freezes).toBe(0)
+    expect(s.get().days.streak).toBe(3)
+    expect(s.get().notices.at(-1).text).toMatch(/freeze/)
+  })
+})
+
+describe('shop', () => {
+  it('refuses a look at $99,999 and sells it at $100,000', () => {
+    const storage = storageWithLedger([{ id: 'seed', kind: 'seed', amount: 89999, seq: 0 }])
+    const s = createStore(storage)
+    expect(s.buy('look:scope')).toBe(false)
+    expect(s.get().looks.scope).toBeUndefined()
+    s.completeLesson('w1-ch1-l2')
+    expect(fund(s.get())).toBe(100999)
+    expect(s.buy('look:scope')).toBe(true)
+    expect(s.get().looks.scope).toBe(true)
+    expect(fund(s.get())).toBe(999)
+    expect(s.buy('look:scope')).toBe(false)
+  })
+
+  it('caps freezes at 2', () => {
+    const s = createStore(storageWithLedger([{ id: 'seed', kind: 'seed', amount: 100000, seq: 0 }]))
+    expect(s.buy('freeze')).toBe(true)
+    expect(s.buy('freeze')).toBe(true)
+    expect(s.buy('freeze')).toBe(false)
+    expect(inventory(s.get()).freezes).toBe(2)
+    expect(fund(s.get())).toBe(110000 - 40000)
+  })
+
+  it('refuses unknown items and setTheme for looks not owned', () => {
+    const s = createStore(memoryStorage())
+    expect(s.buy('look:notebook')).toBe(false)
+    expect(s.buy('gold')).toBe(false)
+    s.setTheme('market')
+    expect(s.get().theme).toBe('notebook')
+  })
+})
+
+describe('trade calls', () => {
+  function openCalls(s) {
+    finishLessons(s, L1)
+  }
+
+  it('saves seed and start time on first view, and reload keeps them', () => {
+    const c = clock()
+    const storage = memoryStorage()
+    const s = createStore(storage, { now: c.now })
+    openCalls(s)
+    const first = s.viewCall(L1, 1)
+    c.add(5000)
+    expect(s.viewCall(L1, 1)).toMatchObject({ seed: first.seed, startedAt: first.startedAt })
+    expect(createStore(storage, { now: c.now }).viewCall(L1, 1)).toMatchObject({ seed: first.seed, startedAt: first.startedAt })
+  })
+
+  it('locked calls cannot be viewed or answered', () => {
+    const s = createStore(memoryStorage())
+    expect(s.viewCall(L1, 1)).toBe(null)
+    expect(s.answerCall(L1, 1, true)).toBe(null)
+  })
+
+  it('a wrong call costs; a second answer costs nothing and never pays', () => {
+    const c = clock()
+    const s = createStore(memoryStorage(), { now: c.now })
+    openCalls(s)
+    const { seed } = s.viewCall(L1, 1)
+    const call = makeCall(levelById(L1).calls[0], seed)
+    const before = fund(s.get())
+    const wrong = s.answerCall(L1, 1, !call.profit)
+    expect(wrong).toMatchObject({ right: false, final: true, amount: -2500 })
+    expect(fund(s.get())).toBe(before - 2500)
+    const again = s.answerCall(L1, 1, call.profit)
+    expect(again).toMatchObject({ right: true, final: false, amount: 0 })
+    expect(fund(s.get())).toBe(before - 2500)
+  })
+
+  it('reloading never escapes a wrong call', () => {
+    const storage = memoryStorage()
+    const s = createStore(storage)
+    openCalls(s)
+    const { seed } = s.viewCall(L1, 1)
+    const call = makeCall(levelById(L1).calls[0], seed)
+    s.answerCall(L1, 1, !call.profit)
+    const t = createStore(storage)
+    expect(t.answerCall(L1, 1, call.profit)).toMatchObject({ final: false, amount: 0 })
+    expect(t.viewCall(L1, 1).answer).toMatchObject({ right: false })
+  })
+
+  it('a right call pays less after each hint time', () => {
+    const c = clock()
+    const s = createStore(memoryStorage(), { now: c.now })
+    openCalls(s)
+    const { seed } = s.viewCall(L1, 2)
+    const call = makeCall(levelById(L1).calls[1], seed)
+    c.add(31000)
+    expect(s.answerCall(L1, 2, call.profit)).toMatchObject({ right: true, final: true, amount: 3000, hints: 1 })
+    expect(ids(s.get())).toContain('call:w1-ch1:2')
+  })
+
+  it('practice answers use the seed given', () => {
+    const s = createStore(memoryStorage())
+    openCalls(s)
+    const { seed } = s.viewCall(L1, 1)
+    s.answerCall(L1, 1, true)
+    const fresh = makeCall(levelById(L1).calls[0], 'practice-1')
+    expect(s.answerCall(L1, 1, fresh.profit, { seed: 'practice-1' })).toMatchObject({ right: true, final: false })
+    expect(s.viewCall(L1, 1).seed).toBe(seed)
+  })
+
+  it('a wrong call at $1,000 leaves $0', () => {
+    const storage = memoryStorage()
+    const s = createStore(storage)
+    openCalls(s)
+    const state = { ...s.get(), ledger: [...s.get().ledger, { id: 'x', kind: 'x', amount: -(fund(s.get()) - 1000), seq: 99 }] }
+    storage.setItem(STORAGE_KEY, JSON.stringify(state))
+    const t = createStore(storage)
+    expect(fund(t.get())).toBe(1000)
+    const { seed } = t.viewCall(L1, 1)
+    const call = makeCall(levelById(L1).calls[0], seed)
+    t.answerCall(L1, 1, !call.profit)
+    expect(fund(t.get())).toBe(0)
+  })
+
+  it('an answer records the day as played', () => {
+    const c = clock()
+    const s = createStore(memoryStorage(), { now: c.now })
+    openCalls(s)
+    c.days(1)
+    s.viewCall(L1, 1)
+    s.answerCall(L1, 1, true)
+    expect(s.get().days.lastPlayed).toBe('2026-12-02')
+  })
+})
+
+describe('level tests and boss', () => {
+  it('a locked test cannot start', () => {
+    const s = createStore(memoryStorage())
+    expect(s.startTest('level', L1)).toBe(null)
+    expect(s.startTest('boss', 1)).toBe(null)
+  })
+
+  it('draws 5, resumes the same attempt, and pays the pass once', () => {
+    const s = createStore(memoryStorage())
+    finishLessons(s, L1)
+    const a = s.startTest('level', L1)
+    expect(a.n).toBe(1)
+    expect(a.draw).toHaveLength(5)
+    expect(s.startTest('level', L1)).toEqual(a)
+    const before = fund(s.get())
+    expect(passTest(s, L1)).toMatchObject({ passed: true, score: 5 })
+    expect(fund(s.get()) - before).toBe(6000)
+    expect(levelStatus(s.get(), L1)).toMatchObject({ passed: true, best: 5 })
+    passTest(s, L1)
+    expect(fund(s.get()) - before).toBe(6000)
+    expect(view(s.get()).testsPassed.has(L1)).toBe(true)
+  })
+
+  it('reload restores the in-progress attempt: draw, answers and question start times', () => {
+    const c = clock()
+    const storage = memoryStorage()
+    const s = createStore(storage, { now: c.now })
+    finishLessons(s, L1)
+    const a = s.startTest('level', L1)
+    s.markQuestionShown('level', L1, a.draw[0].id)
+    c.add(9000)
+    s.markQuestionShown('level', L1, a.draw[0].id)
+    s.answerTest('level', L1, a.draw[0].id, 2)
+    const back = createStore(storage, { now: c.now }).startTest('level', L1)
+    expect(back.draw).toEqual(a.draw)
+    expect(back.answers).toEqual({ [a.draw[0].id]: 2 })
+    expect(back.startedAt[a.draw[0].id]).toBe(a.createdAt)
+  })
+
+  it('first attempt is free; a retake after a fail charges $1,000 once', () => {
+    const s = createStore(memoryStorage())
+    finishLessons(s, L1)
+    const before = fund(s.get())
+    failTest(s, 'level', L1)
+    expect(fund(s.get())).toBe(before)
+    const b = s.startTest('level', L1)
+    s.startTest('level', L1)
+    expect(b.n).toBe(2)
+    expect(ids(s.get())).toContain('retake:w1-ch1:2')
+    expect(fund(s.get())).toBe(before - 1000)
+  })
+
+  it('a retake draw avoids the previous attempt’s questions', () => {
+    const s = createStore(memoryStorage())
+    finishLessons(s, L1)
+    const first = s.startTest('level', L1).draw.map((d) => d.id)
+    failTest(s, 'level', L1)
+    const second = s.startTest('level', L1).draw.map((d) => d.id)
+    expect(second.some((id) => first.includes(id))).toBe(false)
+  })
+
+  it('a retake at $500 takes the fund to $0 and the attempt starts', () => {
+    const storage = memoryStorage()
+    const s = createStore(storage)
+    finishLessons(s, L1)
+    failTest(s, 'level', L1)
+    const state = { ...s.get(), ledger: [...s.get().ledger, { id: 'x', kind: 'x', amount: -(fund(s.get()) - 500), seq: 99 }] }
+    storage.setItem(STORAGE_KEY, JSON.stringify(state))
+    const t = createStore(storage)
+    expect(fund(t.get())).toBe(500)
+    expect(t.startTest('level', L1)).toMatchObject({ n: 2 })
+    expect(fund(t.get())).toBe(0)
+  })
+
+  it('a hint crosses out two wrong options, once per attempt, and is used up', () => {
+    const s = createStore(storageWithLedger([{ id: 'seed', kind: 'seed', amount: 100000, seq: 0 }]))
+    finishLessons(s, L1)
+    expect(s.useHint('level', L1, 'nope')).toBe(null)
+    const a = s.startTest('level', L1)
+    expect(s.useHint('level', L1, a.draw[0].id)).toBe(null) // none held
+    s.buy('hint')
+    s.buy('hint')
+    const crossed = s.useHint('level', L1, a.draw[0].id)
+    const q = levelById(L1).bank.find((x) => x.id === a.draw[0].id)
+    expect(crossed).toHaveLength(2)
+    expect(crossed).not.toContain(q.answer)
+    expect(new Set(crossed).size).toBe(2)
+    expect(s.useHint('level', L1, a.draw[0].id)).toEqual(crossed)
+    expect(s.useHint('level', L1, a.draw[1].id)).toBe(null)
+    expect(inventory(s.get()).hints).toBe(1)
+    expect(ids(s.get())).toContain('use:hint:level:w1-ch1:1')
+  })
+
+  it('the boss opens when every level test is passed, draws 10, retakes free, pays 75,000 once', () => {
+    const s = createStore(memoryStorage())
+    for (const id of ['w1-ch1', 'w1-ch2', 'w1-ch3']) {
+      finishLessons(s, id)
+      passTest(s, id)
+    }
+    expect(s.startTest('boss', 1).draw).toHaveLength(10)
+    const before = fund(s.get())
+    failTest(s, 'boss', 1)
+    const bank = bossByWorld(1).bank
+    const a = s.startTest('boss', 1)
+    expect(fund(s.get())).toBe(before)
+    for (const d of a.draw) s.answerTest('boss', 1, d.id, bank.find((q) => q.id === d.id).answer)
+    expect(s.finishTest('boss', 1)).toMatchObject({ passed: true })
+    expect(fund(s.get()) - before).toBe(75000)
+    expect(view(s.get()).bossesCleared.has(1)).toBe(true)
+  })
+
+  it('finishing a test records the day as played', () => {
+    const c = clock()
+    const s = createStore(memoryStorage(), { now: c.now })
+    finishLessons(s, L1)
+    c.days(1)
+    failTest(s, 'level', L1)
+    expect(s.get().days.lastPlayed).toBe('2026-12-02')
+  })
+})
+
+describe('two tabs', () => {
+  it('two stores on one storage both paying the same lesson give one entry', () => {
+    const storage = memoryStorage()
+    const a = createStore(storage)
+    const b = createStore(storage)
+    a.completeLesson('w1-ch1-l2')
+    b.completeLesson('w1-ch1-l2')
+    expect(ids(createStore(storage).get())).toEqual(['lesson:w1-ch1-l2'])
+  })
+
+  it('a second tab keeps the first tab’s call seed and does not charge a retake twice', () => {
+    const storage = memoryStorage()
+    const a = createStore(storage)
+    const b = createStore(storage)
+    finishLessons(a, L1)
+    const seenA = a.viewCall(L1, 1)
+    expect(b.viewCall(L1, 1).seed).toBe(seenA.seed)
+    failTest(a, 'level', L1)
+    a.startTest('level', L1)
+    b.startTest('level', L1)
+    expect(ids(createStore(storage).get()).filter((id) => id.startsWith('retake:'))).toEqual(['retake:w1-ch1:2'])
+  })
+})
+
+describe('selectors', () => {
+  it('view gives Sets and the unlock worlds', () => {
+    const v = view(createStore(memoryStorage()).get())
+    expect(v.testsPassed).toBeInstanceOf(Set)
+    expect(v.bossesCleared).toBeInstanceOf(Set)
+    expect(v.lessonsDone).toBeInstanceOf(Set)
+    expect(v.worlds[0]).toMatchObject({ id: 1 })
+  })
+
+  it('levelStatus reports earning and open parts', () => {
+    const s = createStore(memoryStorage())
+    expect(levelStatus(s.get(), L1)).toMatchObject({ canEarn: true, calls: false, test: false, lessonsDone: 0, lessonsTotal: 4 })
+    expect(levelStatus(s.get(), L2)).toMatchObject({ canEarn: false })
+    finishLessons(s, L1)
+    expect(levelStatus(s.get(), L1)).toMatchObject({ calls: true, test: true, lessonsDone: 4 })
+  })
+})

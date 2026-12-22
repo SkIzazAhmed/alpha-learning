@@ -16,7 +16,7 @@
     <script>
       try {
         var s = JSON.parse(localStorage.getItem('alphaLearn.v1'))
-        if (s && s.version === 2 && ['scope', 'notebook', 'market', 'stickers'].indexOf(s.theme) !== -1) {
+        if (s && s.version === 1 && ['scope', 'notebook', 'market', 'stickers'].indexOf(s.theme) !== -1) {
           document.documentElement.dataset.look = s.theme
           var bar = { scope: '#12142b', notebook: '#ffffff', market: '#fde8da', stickers: '#d62839' }[s.theme]
           document.querySelector('meta[name="theme-color"]').setAttribute('content', bar)

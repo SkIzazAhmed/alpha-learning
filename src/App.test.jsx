@@ -22,6 +22,31 @@ describe('index.html', () => {
     expect(content('meta[property="og:description"]')).toMatch(/\w+/)
     expect(content('meta[property="og:type"]')).toBe('website')
   })
+
+  it('boot script applies a saved AlphaLearn look and ignores anything else', () => {
+    const doc = new DOMParser().parseFromString(indexHtml, 'text/html')
+    const boot = [...doc.querySelectorAll('script:not([src])')].map((s) => s.textContent).join('\n')
+    const meta = document.createElement('meta')
+    meta.name = 'theme-color'
+    document.head.append(meta)
+    const lookAfter = (saved) => {
+      delete document.documentElement.dataset.look
+      localStorage.setItem('alphaLearn.v1', saved)
+      new Function(boot)()
+      return document.documentElement.dataset.look
+    }
+    try {
+      expect(lookAfter(JSON.stringify({ version: 1, theme: 'market' }))).toBe('market')
+      expect(meta.getAttribute('content')).toBe('#fde8da')
+      expect(lookAfter(JSON.stringify({ version: 2, theme: 'scope' }))).toBeUndefined()
+      expect(lookAfter(JSON.stringify({ version: 1, theme: 'disco' }))).toBeUndefined()
+      expect(lookAfter('not json')).toBeUndefined()
+    } finally {
+      localStorage.clear()
+      meta.remove()
+      delete document.documentElement.dataset.look
+    }
+  })
 })
 
 describe('App', () => {
