@@ -1,0 +1,124 @@
+// An in-memory stand-in for the Supabase remote, for tests and the end-to-end build. It follows
+// the database's rules: versioned pushes, one activity row per player and day, admins by email.
+const KEY = 'alphaLearn.fakeRemote'
+const DEMO_USER = { id: 'demo-user', name: 'Demo Player', email: 'demo@example.com' }
+const DAY_MS = 86400000
+
+const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)))
+
+// With `storage`, rows and the session outlast a reload.
+export function createFakeRemote({ user = null, admins = [], rows = {}, storage } = {}) {
+  const saved = JSON.parse(storage?.getItem(KEY) ?? 'null')
+  const db = saved ?? { user: copy(user), rows: copy(rows), activity: [], profiles: {} }
+  const listeners = new Set()
+  let offline = false
+
+  const persist = () => storage?.setItem(KEY, JSON.stringify(db))
+
+  // What the database does when an account is first created.
+  const addProfile = ({ id, name, email }) => {
+    db.profiles[id] ??= { name, email, last_seen_at: null }
+  }
+  if (db.user) addProfile(db.user)
+
+  const call = async (fn) => {
+    if (offline) throw Object.assign(new Error('Offline'), { offline: true })
+    const result = fn()
+    persist()
+    return copy(result)
+  }
+  const me = () => {
+    if (!db.user) throw new Error('Not signed in')
+    return db.user.id
+  }
+  const isAdmin = () => admins.some((email) => email.toLowerCase() === db.user?.email.toLowerCase())
+  const asAdmin = (fn) =>
+    call(() => {
+      if (!isAdmin()) throw new Error('not an admin')
+      return fn()
+    })
+
+  const setUser = (next) => {
+    db.user = next
+    persist()
+    for (const fn of listeners) fn(copy(next))
+  }
+
+  const write = (id, fields) => {
+    const version = (db.rows[id]?.version ?? 0) + 1
+    db.rows[id] = { ...db.rows[id], ...copy(fields), version, updated_at: new Date().toISOString() }
+    return version
+  }
+
+  return {
+    getUser: () => call(() => db.user),
+    onUserChange(fn) {
+      listeners.add(fn)
+      return () => listeners.delete(fn)
+    },
+    signIn: () =>
+      call(() => {
+        const next = copy(user ?? DEMO_USER)
+        addProfile(next)
+        setUser(next)
+      }),
+    signOut: () => call(() => setUser(null)),
+    pull: () =>
+      call(() => {
+        const row = db.rows[me()]
+        return row ? { state: row.state, version: row.version } : null
+      }),
+    push: ({ state, summary, expected }) =>
+      call(() => {
+        const id = me()
+        if ((db.rows[id]?.version ?? 0) !== expected) return { ok: false, conflict: true }
+        return { ok: true, version: write(id, { state, summary }) }
+      }),
+    logDays: (days) =>
+      call(() => {
+        const id = me()
+        for (const day of days) {
+          if (!db.activity.some((a) => a.user_id === id && a.day === day)) db.activity.push({ user_id: id, day })
+        }
+      }),
+    touch: () =>
+      call(() => {
+        db.profiles[me()].last_seen_at = new Date().toISOString()
+      }),
+    isAdmin: () => call(isAdmin),
+    adminPlayers: () =>
+      asAdmin(() => {
+        const ids = new Set([...Object.keys(db.rows), ...Object.keys(db.profiles)])
+        return [...ids].map((id) => {
+          const who = { ...db.rows[id], ...db.profiles[id] }
+          return {
+            user_id: id,
+            name: who.name ?? null,
+            email: who.email ?? null,
+            last_seen_at: who.last_seen_at ?? null,
+            summary: who.summary ?? null,
+          }
+        })
+      }),
+    adminActivity: (days) =>
+      asAdmin(() => {
+        const since = new Date(Date.now() - (days - 1) * DAY_MS).toISOString().slice(0, 10)
+        const counts = {}
+        for (const { day } of db.activity) if (day >= since) counts[day] = (counts[day] ?? 0) + 1
+        return Object.keys(counts)
+          .sort()
+          .map((day) => ({ day, players: counts[day] }))
+      }),
+
+    _rows: db.rows,
+    _activity: db.activity,
+    _setOffline(value) {
+      offline = value
+    },
+    // Another device writes: the stored version moves on under this one.
+    _writeBehind(state) {
+      write(db.user?.id ?? Object.keys(db.rows)[0], { state })
+      persist()
+    },
+  }
+}
