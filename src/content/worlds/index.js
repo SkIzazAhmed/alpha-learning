@@ -1,4 +1,5 @@
 import ch1 from './1/ch1.js'
+import ch2 from './1/ch2.js'
 
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
 
@@ -11,7 +12,7 @@ export const WORLDS = [
 ]
 
 // Levels of available worlds only, in play order.
-export const LEVELS = [ch1]
+export const LEVELS = [ch1, ch2]
 
 export const worldById = (id) => WORLDS.find((w) => w.id === id)
 export const levelById = (id) => LEVELS.find((l) => l.id === id)

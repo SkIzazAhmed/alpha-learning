@@ -1,0 +1,542 @@
+// World 1, Level 2: Chapter 2 of Finding Alphas (printed page 7).
+// Written fresh from the chapter's ideas; no text from the book.
+
+const money = (n) => `$${n.toLocaleString('en-US')}`
+const signedMoney = (n) => (n > 0 ? `+${money(n)}` : n < 0 ? `−${money(-n)}` : '$0')
+
+const L1 = 'w1-ch2-l1'
+const L2 = 'w1-ch2-l2'
+const L3 = 'w1-ch2-l3'
+const L4 = 'w1-ch2-l4'
+
+// Same made-up companies as Chapter 1: Stride (shoes) and Volt (phones).
+const lessons = [
+  {
+    id: L1,
+    title: 'Where alphas come from',
+    notes: [
+      'A big pension fund decides to buy $500 million of Volt over the next month. It cares about Volt’s next ten years, so paying a little more each day doesn’t bother it.',
+      'Its steady buying nudges Volt up day after day. A short-term trader who spots it can guess tomorrow’s nudge.',
+      'Two players with different goals, each seeing only part of the picture. Their trades leave a pattern, and patterns like this are why alphas exist.',
+      'An alpha turns patterns like this into a forecast of prices. Quant trading turns those forecasts into money.',
+      'A prediction can fail: the fund may stop buying tomorrow. So an alpha is a bet, not a risk-free arbitrage, even though people call quant trading “statistical arbitrage”.',
+      'Prices also answer to news, interest rates, new rules and new technology. Know what else moves a stock before you trust a pattern in it.',
+    ],
+    example:
+      'When a stock joins a big index, funds that track the index must buy it on the same day, whatever the price. Traders who know the date can predict that rush of buying.',
+    remember: 'Players with different goals leave patterns in prices. An alpha predicts from them, and it can be wrong.',
+    activities: [
+      {
+        type: 'match',
+        prompt: 'Match each part of the Volt story to its role.',
+        pairs: [
+          ['Pension fund buying Volt for ten years', 'Doesn’t mind paying a bit more today'],
+          ['Short-term trader', 'Watches who is buying and selling right now'],
+          ['Alpha', 'Forecasts the price from the pattern'],
+          ['Quant trading', 'Turning the predictions into money'],
+        ],
+        explain: 'The fund and the trader want different things, and the fund’s steady buying is the pattern. The alpha forecasts prices from it; quant trading is acting on those predictions.',
+      },
+      {
+        type: 'mcq',
+        q: 'People call quant trading “statistical arbitrage”. Which part of that name is misleading?',
+        options: [
+          '“Statistical”: alphas never use any statistics',
+          '“Arbitrage”: an alpha is a prediction that can fail, not a risk-free profit',
+          'Neither part: once tested, an alpha is risk-free',
+        ],
+        answer: 1,
+        explain: 'Arbitrage means a riskless profit. An alpha is a forecast, and forecasts can be wrong, so quant trading always carries risk. Statistics can help build alphas, but that does not remove the risk.',
+      },
+    ],
+  },
+  {
+    id: L2,
+    title: 'Data in, prediction out',
+    notes: [
+      'Your alpha reads Volt’s prices and its volume, the number of shares traded each day. Data goes in, the alpha works on it, and a prediction comes out.',
+      'One morning the feed says Volt traded 40 million shares. Normal is 4 million. Your alpha sees a rush of interest and bets big.',
+      'Nothing happened. The supplier changed its file layout and an extra zero crept in. One wild value steered the whole bet.',
+      'So check data before trusting it: sudden jumps, changed formats, missing days.',
+      'The prediction is relative. Guessing Volt’s exact price on Friday is hard. Guessing whether Volt beats other phone makers is easier, because news that hits every phone stock cancels out.',
+      'Judge a prediction by money, not by how often it is right. Small wins on most days can still lose overall if the bad days cost more.',
+    ],
+    example:
+      'Alpha A’s forecasts land closer to the real moves on average, but its few big misses come on the days it bet the most. Alpha B is a little less accurate and makes more money over the year. A trading firm keeps B: the goal is money, not a small error.',
+    remember: 'Check the data going in, predict stocks against their peers, and judge the output by the money it makes.',
+    activities: [
+      {
+        type: 'order',
+        prompt: 'Put your alpha’s daily run in order.',
+        steps: [
+          'Load prices and volume',
+          'Check the data for jumps and format changes',
+          'Run the alpha on the checked data',
+          'Get a score for each stock against similar stocks',
+          'Trade on the scores',
+        ],
+        explain: 'Data comes first, and it is checked before the alpha sees it, so one bad value cannot steer the bets. The alpha’s output is a score that ranks each stock against its peers, and only then do you trade.',
+      },
+      {
+        type: 'mcq',
+        q: 'Why do many stock alphas predict how a stock does compared with similar stocks, rather than its exact price?',
+        options: [
+          'Exact prices are kept secret',
+          'Relative predictions can never be wrong',
+          'Moves that hit all similar stocks cancel out, so the relative move is easier to predict',
+        ],
+        answer: 2,
+        explain: 'A rate change or an industry headline moves every phone stock together. Comparing Volt with its peers removes that shared move and leaves the part your alpha can actually forecast. Relative predictions can still be wrong.',
+      },
+    ],
+  },
+  {
+    id: L3,
+    title: 'Reading backtests honestly',
+    notes: [
+      'You test a Stride idea with every window from 2 to 200 days on eight years of past data. The 37-day version shows Sharpe 2.4. Exciting?',
+      'You tried 199 others. With that many tries, some were bound to look great by luck alone. A score means little until you count how many you tried.',
+      'The real check is data the search never touched. Doing well on the data you tuned on (in-sample) doesn’t promise doing well on new data (out-of-sample).',
+      'Beware hindsight too. “This would have been easy money in 2012” forgets that in 2012 nobody had today’s data, computers, or the knowledge of what came next.',
+      'Backtests are still worth running: they show how an idea would have behaved. Just read them honestly.',
+      'No single number makes an alpha good. How it was found and how it will be used matter too.',
+    ],
+    example:
+      'A classmate shows you a backtest with Sharpe 3. Your first question is not “which settings?” but “how many versions did you try before this one?”',
+    remember: 'Count your tries, test on data you never tuned on, and don’t trust hindsight.',
+    activities: [
+      { type: 'sim', lab: 'overfit', task: 'Run the backtests once with 3 or fewer variations and once with 50 or more' },
+      {
+        type: 'mcq',
+        q: 'You tried 150 versions of an idea and kept the best one. Its in-sample Sharpe is 2.2. What should you do before trusting it?',
+        options: [
+          'Submit it straight away',
+          'Try 150 more versions to be sure',
+          'Test it on data that none of the 150 tries ever used',
+          'Switch to the second-best version',
+        ],
+        answer: 2,
+        explain: 'The best of many tries is partly luck. Only data the search never saw can show whether the effect is real. More tries add more luck, and the runner-up has the same problem.',
+      },
+    ],
+  },
+  {
+    id: L4,
+    title: 'Birth and death of an alpha',
+    notes: [
+      'Say Volt’s stock tends to rise the week after each phone launch. At first few notice, and those who trade it earn well.',
+      'After enough launches the pattern is strong and steady enough to prove with statistics. Now funds notice, and money pours in.',
+      'The profit is a fixed pie. Ten funds chasing it each get a thinner slice. They buy earlier, so the rise comes sooner and smaller, and results swing more.',
+      'In the end so much money chases it that it stops working. Yet the early buying leaves a new pattern, say a dip right after launch: a new alpha is born.',
+      'So how much history should you test on? Ten years give confidence, but the early ones may show a pattern that has since faded. One year is fresh but proves little.',
+      'Your job: find the patterns that matter now, with the data and tools you have.',
+    ],
+    example:
+      'An alpha made $1,000 a day when only you traded it. Four funds copy it, and the same pie is now split five ways: $200 a day each.',
+    remember: 'Profitable patterns draw money, shrink and die, and the crowd’s trading plants new ones.',
+    activities: [
+      {
+        type: 'order',
+        prompt: 'Put the life of the launch-week pattern in order.',
+        steps: [
+          'A few traders spot the rise after launches and earn well',
+          'The pattern holds long enough to prove with statistics',
+          'Funds pile in and each gets a thinner slice',
+          'The rise comes earlier and smaller, and results swing more',
+          'The pattern stops working',
+          'The crowd’s trading leaves a new pattern behind',
+        ],
+        explain: 'Money only floods in once a pattern looks proven. The crowd then shares the same profit and trades earlier, which shrinks the effect until it is gone. Their trading leaves fresh patterns for the next alpha.',
+      },
+      {
+        type: 'mcq',
+        q: 'You can test the launch-week alpha on 2 years or on 15 years of history. What is the trade-off?',
+        options: [
+          'More years give more confidence, but the early years may show a pattern that has since faded',
+          'More years are always better, with no downside',
+          'Fewer years are always better, because recent data is all that counts',
+        ],
+        answer: 0,
+        explain: 'Each extra year is more evidence, but alphas fade as money chases them, so old years can describe a market that no longer exists. You have to balance the two.',
+      },
+    ],
+  },
+]
+
+const bank = [
+  {
+    id: 'w1-ch2-q01',
+    q: 'A long-term fund buys a stock slowly over a month and doesn’t mind paying a bit more each day. How can this lead to an alpha?',
+    options: [
+      'It makes the stock risk-free to own',
+      'Its steady buying leaves a pattern in the price that others can predict',
+      'It stops the price from moving at all',
+      'It shows that long-term funds always lose money',
+    ],
+    answer: 1,
+    explain: 'Day after day of buying pushes the price the same way. A trader who sees that can predict the next push. Patterns left by players with different goals are where alphas come from.',
+    lesson: L1,
+  },
+  {
+    id: 'w1-ch2-q02',
+    q: 'Which description of an alpha fits this chapter best?',
+    options: [
+      'A guaranteed profit from a price gap between two markets',
+      'Any trade that a computer makes',
+      'A report on one company’s accounts',
+      'A forecast of prices, which can be wrong',
+    ],
+    answer: 3,
+    explain: 'An alpha is a forecast. A guaranteed profit would be pure arbitrage, which an alpha is not. A computer can make trades without any prediction behind them.',
+    lesson: L1,
+  },
+  {
+    id: 'w1-ch2-q03',
+    q: 'Quant trading is sometimes called “statistical arbitrage”. Which statement is true?',
+    options: [
+      'Its predictions can fail, so it is not risk-free arbitrage',
+      'It is risk-free once the statistics look good',
+      'It uses no models at all',
+      'It only works when nobody else is trading',
+    ],
+    answer: 0,
+    explain: 'The word “arbitrage” suggests a riskless profit, but alphas are forecasts that can be wrong. Good statistics in the past never remove that risk.',
+    lesson: L1,
+  },
+  {
+    id: 'w1-ch2-q04',
+    q: 'A pension fund and a short-term trader both trade Volt this week. How can both be satisfied?',
+    options: [
+      'They must have exactly the same information',
+      'One of them is losing on purpose',
+      'The fund wants the shares for years and doesn’t mind a small extra cost; the trader earns from this week’s moves',
+      'Neither can be satisfied: one side always regrets it',
+    ],
+    answer: 2,
+    explain: 'They want different things. The fund cares about the long run, the trader about short-term buying and selling, so both can get what they came for. Their different goals are what leave patterns.',
+    lesson: L1,
+  },
+  {
+    id: 'w1-ch2-q05',
+    q: 'You found a pattern in Stride’s price. What extra knowledge helps most before you trust it?',
+    options: [
+      'Nothing more: a pattern that showed up once is enough',
+      'What else moves Stride’s price, such as interest rates, new rules or new technology',
+      'Only how many people follow Stride online',
+      'Only which weekday the pattern started',
+    ],
+    answer: 1,
+    explain: 'Prices answer to many outside forces. Knowing them tells you whether the pattern has a real cause or could be swamped by something else.',
+    lesson: L1,
+  },
+  {
+    id: 'w1-ch2-q06',
+    q: 'On a quiet day, Volt’s volume feed suddenly shows ten times its normal figure. What should you check first?',
+    options: [
+      'How much more Volt to buy before others notice',
+      'Whether to switch the alpha to a longer window',
+      'Nothing: the feed comes from a supplier, so it must be right',
+      'Whether the figure is an error, such as an extra digit after a file-format change',
+    ],
+    answer: 3,
+    explain: 'A huge jump on a quiet day is a classic sign of bad data. Check it before the alpha bets on it; one wrong value can steer the whole bet.',
+    lesson: L2,
+  },
+  {
+    id: 'w1-ch2-q07',
+    q: 'Why do many stock alphas predict a stock’s move relative to similar stocks?',
+    options: [
+      'It is easier, because moves that hit all similar stocks cancel out',
+      'Exact prices are not published',
+      'Relative predictions cannot be wrong',
+      'Rules forbid predicting a single stock',
+    ],
+    answer: 0,
+    explain: 'News that moves a whole industry is hard to forecast. Comparing a stock with its peers removes that shared move and leaves a smaller, more predictable part.',
+    lesson: L2,
+  },
+  {
+    id: 'w1-ch2-q08',
+    q: 'Which order shows what an alpha does?',
+    options: [
+      'Prediction → data → alpha',
+      'Data → alpha → prediction',
+      'Alpha → prediction → data',
+      'Data → prediction → alpha',
+    ],
+    answer: 1,
+    explain: 'The alpha takes data in, such as prices and volume, and gives a prediction out.',
+    lesson: L2,
+  },
+  {
+    id: 'w1-ch2-q09',
+    q: 'One value in your data sits far away from all the others because of a typing mistake. What can it do to your model?',
+    options: [
+      'Nothing: one value among thousands never matters',
+      'Make the model better by adding variety',
+      'Pull the model’s output far off and spoil its predictions',
+      'Make the backtest more honest',
+    ],
+    answer: 2,
+    explain: 'A single extreme value can drag a model a long way, just as the extra zero in Volt’s volume pushed the alpha into a big, pointless bet.',
+    lesson: L2,
+  },
+  {
+    id: 'w1-ch2-q10',
+    q: 'Your alpha is right on 7 of 10 days. Each right day earns $100; each wrong day loses $400. What happened over the 10 days?',
+    options: [
+      'A profit, because it was right on most days',
+      'Break-even',
+      'You can’t tell without the Sharpe',
+      'A loss: $700 earned, $1,200 lost',
+    ],
+    answer: 3,
+    explain: '7 × $100 = $700 earned and 3 × $400 = $1,200 lost, so it lost $500. Being right often is not the same as making money.',
+    lesson: L2,
+  },
+  {
+    id: 'w1-ch2-q11',
+    q: 'Model A has the smaller average error in predicting moves. Model B makes more money once its misses are counted. Which would a trading firm keep?',
+    options: [
+      'B, because the goal is money, not a small error',
+      'A, because a smaller error is always the goal',
+      'Neither: a model must have zero error',
+      'Whichever was built first',
+    ],
+    answer: 0,
+    explain: 'A firm wants profit and control over its risk. An error score is only loosely tied to that: a model can be close on average yet lose big on its misses.',
+    lesson: L2,
+  },
+  {
+    id: 'w1-ch2-q12',
+    q: 'You test 200 windows of an idea and keep the best, with Sharpe 2.4. Why be careful?',
+    options: [
+      'Sharpe 2.4 is too low to matter',
+      'With 200 tries, some look great by luck, so the best may be a fluke',
+      'Windows have no effect on results',
+      'Sharpe cannot be measured on that many windows',
+    ],
+    answer: 1,
+    explain: 'The more versions you try, the more likely one looks brilliant by chance. Judge the winner knowing how many tries it took.',
+    lesson: L3,
+  },
+  {
+    id: 'w1-ch2-q13',
+    q: 'What is out-of-sample data?',
+    options: [
+      'The data you tuned the alpha on',
+      'Data with all errors removed',
+      'Data the alpha was never tuned or chosen on',
+      'Any data older than ten years',
+    ],
+    answer: 2,
+    explain: 'Out-of-sample means data the search never touched. In-sample is the data you tuned on, which is why a good in-sample result proves less.',
+    lesson: L3,
+  },
+  {
+    id: 'w1-ch2-q14',
+    q: 'Your alpha does very well in-sample. What does that guarantee about new data?',
+    options: [
+      'It will do just as well',
+      'It will do even better',
+      'It will certainly do worse',
+      'Nothing: it still has to prove itself on data it never saw',
+    ],
+    answer: 3,
+    explain: 'In-sample results are where you looked hardest, so they flatter the alpha. They neither promise success nor doom it; only new data can tell.',
+    lesson: L3,
+  },
+  {
+    id: 'w1-ch2-q15',
+    q: 'A friend says: “This idea would have made easy money in 2008. Anyone could have traded it.” What is the flaw?',
+    options: [
+      'In 2008 nobody had today’s data, tools or knowledge of what happened next',
+      'Stock markets were closed in 2008',
+      'Data from 2008 is always wrong',
+      'There is no flaw: the past was easy to trade',
+    ],
+    answer: 0,
+    explain: 'Hindsight makes the past look easy. Traders then lacked the data, computing power and knowledge you have now, so it was far harder than it looks.',
+    lesson: L3,
+  },
+  {
+    id: 'w1-ch2-q16',
+    q: 'Which habit best protects you from mistaking luck for a real alpha?',
+    options: [
+      'Keep only the best result and forget the rest',
+      'Write down every version you try and judge the winner against that count',
+      'Keep trying versions until one passes',
+      'Move the test dates until the result looks good',
+    ],
+    answer: 1,
+    explain: 'Keeping count tells you how much luck the winner could contain. The other habits all hide the number of tries, which makes a fluke look real.',
+    lesson: L3,
+  },
+  {
+    id: 'w1-ch2-q17',
+    q: 'If backtests can fool you, why run them at all?',
+    options: [
+      'They prove what will happen next',
+      'They never fool a careful person',
+      'They show how an idea would have behaved, which is useful when read honestly',
+      'They are the only way to find typing mistakes in data',
+    ],
+    answer: 2,
+    explain: 'A backtest is a window into the past and into the idea. It cannot promise the future, so read it with your number of tries and hindsight in mind.',
+    lesson: L3,
+  },
+  {
+    id: 'w1-ch2-q18',
+    q: 'A pattern has made money for years and is now widely known. What usually happens next?',
+    options: [
+      'More money chases it; profits shrink and swing more, and it can stop working',
+      'It earns more as more people trade it',
+      'Nothing: well-known patterns last forever',
+      'It becomes risk-free',
+    ],
+    answer: 0,
+    explain: 'Everyone trading it shares the same profit, and their early trading wears the pattern down until it fades.',
+    lesson: L4,
+  },
+  {
+    id: 'w1-ch2-q19',
+    q: 'An alpha made about $900 a day when you alone traded it. Two more funds now trade it, and the three of you share the same daily profit equally. About how much is your slice?',
+    options: ['$900', '$450', '$2,700', '$300'],
+    answer: 3,
+    explain: 'The profit is a fixed pie. Three funds share $900, so each gets about $900 ÷ 3 = $300.',
+    lesson: L4,
+  },
+  {
+    id: 'w1-ch2-q20',
+    q: 'A crowded alpha finally stops working. What often happens next?',
+    options: [
+      'The market runs out of patterns for good',
+      'The crowd’s trading leaves new patterns, so new alphas appear',
+      'Every other alpha stops at the same time',
+      'Prices stop moving',
+    ],
+    answer: 1,
+    explain: 'The money that killed the old pattern trades in its own ways, and that leaves new patterns behind. Alphas are born and die in a cycle.',
+    lesson: L4,
+  },
+  {
+    id: 'w1-ch2-q21',
+    q: 'You can test an alpha on 3 years or on 20 years of history. Which statement is right?',
+    options: [
+      'Always use the most years: more data has no downside',
+      'Always use the fewest years: only recent data counts',
+      'More years give more confidence, but early years may show a pattern that has since faded',
+      'The length of history never matters',
+    ],
+    answer: 2,
+    explain: 'There is a tension. Extra years are extra evidence, but alphas fade over time, so the oldest years may not describe today’s market.',
+    lesson: L4,
+  },
+  {
+    id: 'w1-ch2-q22',
+    q: 'Why does money usually pour into a pattern only after it has been strong and steady for a while?',
+    options: [
+      'Only then can statistics show it is probably real, so it looks worth the risk',
+      'Funds are not allowed to trade new patterns',
+      'New patterns cost nothing, so nobody bothers',
+      'Old patterns can never fade',
+    ],
+    answer: 0,
+    explain: 'A short or weak pattern could be luck. Once it has held long enough to pass statistical checks, more traders trust it and put money behind it.',
+    lesson: L4,
+  },
+  {
+    id: 'w1-ch2-q23',
+    q: 'An alpha that worked well in 2010 has faded. What is the researcher’s job now?',
+    options: [
+      'Keep trading the old one; it will surely come back',
+      'Give up, since every pattern is now gone',
+      'Rerun the 2010 version with more decimal places',
+      'Find patterns that matter today, using the data and tools available today',
+    ],
+    answer: 3,
+    explain: 'Alphas change with the market. The task is always to find what works now, within the data and tools you actually have.',
+    lesson: L4,
+  },
+]
+
+// Everyone trading the same idea splits one fixed daily profit equally.
+const crowdedPie = {
+  id: 'w1-ch2-c1',
+  vars: {
+    pie: { min: 60000, max: 240000, step: 60000 },
+    others: { min: 1, max: 5, step: 1 },
+    cost: { min: 10000, max: 60000, step: 5000 },
+  },
+  share: (v) => v.pie / (v.others + 1),
+  facts: (v) => [
+    { k: 'Profit the idea makes per day, shared by all who trade it', v: money(v.pie) },
+    { k: 'Other funds now trading the same idea', v: `${v.others}` },
+    { k: 'Your cost of running the alpha per day', v: money(v.cost) },
+  ],
+  setup: 'Your alpha’s idea makes a fixed amount a day, and everyone trading it splits that amount equally. Running it costs you a fixed amount each day.',
+  ask: 'Profit or loss for you today?',
+  profit: (v) => crowdedPie.share(v) > v.cost,
+  working: (v) => {
+    const n = v.others + 1
+    const share = crowdedPie.share(v)
+    const net = share - v.cost
+    return (
+      `You and ${v.others} other fund${v.others > 1 ? 's' : ''} make ${n} sharing ${money(v.pie)}: ` +
+      `${money(v.pie)} ÷ ${n} = ${money(share)} each. ` +
+      `${money(share)} − ${money(v.cost)} cost = ${signedMoney(net)}: a ${net > 0 ? 'profit' : 'loss'}.`
+    )
+  },
+  // Net result as a share of the cost; 0 when the slice exactly covers the cost.
+  margin: (v) => Math.abs(crowdedPie.share(v) - v.cost) / v.cost,
+  h1: 'Use lesson 4, "Birth and death of an alpha": what happens to the pie when more funds trade the same idea.',
+  h2: 'Count everyone trading the idea, you included, and divide the daily profit by that number. If your slice is bigger than your daily cost, it is a profit.',
+}
+
+// Being right often is not the same as making money.
+const hitRate = {
+  id: 'w1-ch2-c2',
+  vars: {
+    right: { min: 3, max: 8, step: 1 },
+    win: { min: 100, max: 500, step: 100 },
+    lose: { min: 100, max: 500, step: 100 },
+  },
+  facts: (v) => [
+    { k: 'Days the prediction was right (of 10)', v: `${v.right}` },
+    { k: 'Earned on each right day', v: money(v.win) },
+    { k: 'Lost on each wrong day', v: money(v.lose) },
+  ],
+  setup: 'Over 10 trading days your alpha’s prediction was right on some days and wrong on the rest.',
+  ask: 'Profit or loss over the 10 days?',
+  profit: (v) => v.right * v.win > (10 - v.right) * v.lose,
+  working: (v) => {
+    const wrong = 10 - v.right
+    const earned = v.right * v.win
+    const lost = wrong * v.lose
+    const net = earned - lost
+    return (
+      `Right days: ${v.right} × ${money(v.win)} = ${money(earned)}. ` +
+      `Wrong days: ${wrong} × ${money(v.lose)} = ${money(lost)}. ` +
+      `Total ${signedMoney(net)}: a ${net > 0 ? 'profit' : 'loss'}. What counts is the money, not how often it was right.`
+    )
+  },
+  // Net result as a share of all the money that changed hands; 0 at break-even.
+  margin: (v) => {
+    const earned = v.right * v.win
+    const lost = (10 - v.right) * v.lose
+    return Math.abs(earned - lost) / (earned + lost)
+  },
+  h1: 'Use lesson 2, "Data in, prediction out": judge a prediction by the money it makes.',
+  h2: 'Multiply the right days by what each one earned, and the wrong days by what each one lost. It is a profit if the first total is bigger.',
+}
+
+export default {
+  id: 'w1-ch2',
+  world: 1,
+  chapter: 2,
+  title: 'Alpha genesis: an alpha’s life cycle',
+  book: { chapter: 2, page: 7 },
+  lessons,
+  bank,
+  calls: [crowdedPie, hitRate],
+}

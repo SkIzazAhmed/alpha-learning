@@ -239,6 +239,14 @@ describe('worlds', () => {
     expect(levelById('w1-ch1').book).toEqual({ chapter: 1, page: 3 })
   })
 
+  it('cites Chapter 2 at printed page 7', () => {
+    expect(levelById('w1-ch2').book).toEqual({ chapter: 2, page: 7 })
+  })
+
+  it('plays World 1 levels in chapter order', () => {
+    expect(LEVELS.map((l) => l.id)).toEqual(['w1-ch1', 'w1-ch2'])
+  })
+
   it('gives unlock rules worlds in their shape', () => {
     const shape = unlockWorlds()
     expect(shape.map((w) => w.id)).toEqual([1, 2, 3, 4, 5])
@@ -271,6 +279,38 @@ describe('Chapter 1 trade calls', () => {
     check(readExpression, { flip: 1, past: 45, now: 55, move: 2 }, false)
     check(readExpression, { flip: 1, past: 55, now: 45, move: 2 }, true)
     check(readExpression, { flip: 0, past: 55, now: 45, move: -3 }, true)
+  })
+})
+
+describe('Chapter 2 trade calls', () => {
+  const [crowdedPie, hitRate] = levelById('w1-ch2').calls
+  const check = (t, vars, profit) => {
+    expect(t.profit(vars)).toBe(profit)
+    expect(t.working(vars)).toContain(profit ? 'a profit' : 'a loss')
+  }
+
+  it('crowded pie: profit exactly when your equal slice beats your daily cost', () => {
+    check(crowdedPie, { pie: 120000, others: 3, cost: 20000 }, true)
+    check(crowdedPie, { pie: 120000, others: 5, cost: 25000 }, false)
+    check(crowdedPie, { pie: 240000, others: 1, cost: 60000 }, true)
+    check(crowdedPie, { pie: 60000, others: 2, cost: 30000 }, false)
+    expect(crowdedPie.working({ pie: 120000, others: 3, cost: 20000 })).toContain('$30,000 each')
+    expect(crowdedPie.working({ pie: 120000, others: 3, cost: 20000 })).toContain('+$10,000')
+  })
+
+  it('crowded pie: every slice is a whole number of dollars', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const { vars } = makeCall(crowdedPie, seed)
+      expect(Number.isInteger(crowdedPie.share(vars))).toBe(true)
+    }
+  })
+
+  it('hit rate: money made decides, not how often it was right', () => {
+    check(hitRate, { right: 7, win: 100, lose: 400 }, false)
+    check(hitRate, { right: 4, win: 500, lose: 200 }, true)
+    check(hitRate, { right: 6, win: 200, lose: 200 }, true)
+    check(hitRate, { right: 8, win: 100, lose: 500 }, false)
+    expect(hitRate.working({ right: 7, win: 100, lose: 400 })).toContain('−$500')
   })
 })
 
