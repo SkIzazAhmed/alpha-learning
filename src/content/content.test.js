@@ -32,16 +32,19 @@ function lesson(n) {
     notes: ['One short idea.', 'Another short idea.'],
     example: 'A small example.',
     remember: 'One line to remember.',
-    activities: [{ type: 'mcq', q: 'Pick one.', options: ['a', 'bb', 'cc'], answer: 0, explain: 'Because a.' }],
+    // The right answer's length rank cycles with n, so no rank holds it too often.
+    activities: [{ type: 'mcq', q: 'Pick one.', options: ['a', 'bb', 'ccc'], answer: (n - 1) % 3, explain: 'Because.' }],
   }
 }
 
-function question(n) {
+// Options sorted longest first, all lengths different, so answer index = length rank (0 = longest).
+const RANKED = ['option of length 22 ch', 'option length 16', 'option 9 ', 'opt']
+function question(n, rank = n % 4) {
   return {
     id: `w9-ch9-q${String(n).padStart(2, '0')}`,
     q: `Question ${n}?`,
-    options: ['right', 'wrong 1', 'wrong 2', 'wrong 3'],
-    answer: 0,
+    options: [...RANKED],
+    answer: rank,
     explain: 'Why it is right.',
     lesson: `w9-ch9-l${(n % 3) + 1}`,
   }
@@ -149,31 +152,55 @@ describe('validateLevel', () => {
     expect(errors).toMatch(/w9-ch9-l1.*activit/)
   })
 
-  // Make the right option of question i the longest one.
-  const longestRight = (q) => ({ ...q, options: ['the right one, written out longest', 'wrong 1', 'wrong 2', 'wrong 3'] })
+  // A bank whose right answers sit at the given length ranks (0 = longest … 3 = shortest).
+  const bankAt = (ranks) => ranks.map((r, i) => question(i + 1, r))
 
   it('rejects a bank where the right answer is the longest option in more than 40% of questions', () => {
     const level = validLevel()
-    level.bank = level.bank.map((q, i) => (i < 7 ? longestRight(q) : q)) // 7 of 15 = 47%
+    level.bank = bankAt([0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 3]) // 7 of 15 longest
     expect(validateLevel(level).join('\n')).toMatch(/longest/i)
   })
 
   it('accepts a bank where the right answer is longest in exactly 40% of questions', () => {
     const level = validLevel()
-    level.bank = level.bank.map((q, i) => (i < 6 ? longestRight(q) : q)) // 6 of 15
+    level.bank = bankAt([0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3]) // 6 of 15
     expect(validateLevel(level)).toEqual([])
+  })
+
+  it('rejects a bank where the second-longest option is right in half the questions', () => {
+    const level = validLevel()
+    level.bank = bankAt([1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 2, 2, 3, 3, 3]) // 8 of 16 second-longest
+    expect(validateLevel(level).join('\n')).toMatch(/2nd longest/i)
+  })
+
+  it('rejects a bank where the shortest option is right in more than 40% of questions', () => {
+    const level = validLevel()
+    level.bank = bankAt([3, 3, 3, 3, 3, 3, 3, 0, 0, 1, 1, 1, 2, 2, 2]) // 7 of 15 shortest
+    expect(validateLevel(level).join('\n')).toMatch(/shortest/i)
   })
 
   it('counts a tie for longest as longest', () => {
     const level = validLevel()
-    level.bank = level.bank.map((q, i) => (i < 7 ? { ...q, options: ['abcdefg', 'wrong 1', 'wrong 2'] } : q))
+    level.bank = level.bank.map((q, i) => (i < 7 ? { ...q, options: ['abcdefg', 'wrong 1', 'w 2'], answer: 0 } : q))
     expect(validateLevel(level).join('\n')).toMatch(/longest/i)
   })
 
   it('rejects lesson MCQs whose right answer is longest in more than 40% of them', () => {
     const level = validLevel()
-    for (const l of level.lessons.slice(0, 2)) l.activities[0] = { ...l.activities[0], options: ['a longer one', 'bb', 'cc'] }
+    for (const l of level.lessons.slice(0, 2)) l.activities[0] = { ...l.activities[0], options: ['a longer one', 'bb', 'c'], answer: 0 }
     expect(validateLevel(level).join('\n')).toMatch(/lesson mcq.*longest/i)
+  })
+
+  it('reports a null or non-string option instead of throwing', () => {
+    const level = validLevel()
+    level.bank[0].options = ['fine', null, 'also fine']
+    level.bank[1].options = ['fine', 42, 'also fine']
+    level.lessons[0].activities[0].options = ['a', undefined, 'ccc']
+    let errors
+    expect(() => (errors = validateLevel(level))).not.toThrow()
+    expect(errors.join('\n')).toMatch(/w9-ch9-q01/)
+    expect(errors.join('\n')).toMatch(/w9-ch9-q02/)
+    expect(errors.join('\n')).toMatch(/w9-ch9-l1/)
   })
 
   it('rejects an unknown simulator', () => {
@@ -222,7 +249,7 @@ describe('validateBoss', () => {
 
   it('rejects a boss bank where the right answer is longest in more than 40% of questions', () => {
     const b = boss()
-    b.bank = b.bank.map((q, i) => (i < 13 ? { ...q, options: ['the right one, written out longest', 'wrong 1', 'wrong 2'] } : q))
+    b.bank = b.bank.map((q, i) => (i < 13 ? { ...q, answer: 0 } : { ...q, answer: 1 + (i % 3) })) // 13 of 30 longest
     expect(validateBoss(b, levels).join('\n')).toMatch(/longest/i)
   })
 

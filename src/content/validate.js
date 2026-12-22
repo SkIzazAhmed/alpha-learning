@@ -5,9 +5,9 @@ const MAX_NOTE_WORDS = 150
 const MIN_BANK = 15
 const MIN_BOSS_BANK = 30
 const CALL_SEEDS = 200
-// The right answer may be the longest option (ties count) in at most this share of a set,
-// so length alone can't give it away.
-const MAX_LONGEST_SHARE = 0.4
+// No single length rank (longest, 2nd longest, … counted from either end; ties share a rank)
+// may hold the right answer in more than this share of a set, so length alone can't give it away.
+const MAX_RANK_SHARE = 0.4
 export const LABS = ['build-alpha', 'fitness', 'turnover', 'overfit', 'drawdown', 'diversity']
 
 const filled = (s) => typeof s === 'string' && s.trim().length > 0
@@ -29,14 +29,33 @@ function choiceErrors(where, { options, answer, explain }) {
   return errors
 }
 
-const rightIsLongest = ({ options, answer }) =>
-  Array.isArray(options) && options[answer]?.length === Math.max(...options.map((o) => o.length))
+const ordinal = (n) => (n === 1 ? '' : `${n}${n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'} `)
 
-function longestErrors(questions, label) {
-  const hits = questions.filter(rightIsLongest).length
-  return hits > MAX_LONGEST_SHARE * questions.length
-    ? [`${label}: right answer is the longest option in ${hits} of ${questions.length}, at most ${MAX_LONGEST_SHARE * 100}%`]
-    : []
+// The right option's rank by length, from the top and from the bottom (0 = longest / shortest).
+// Null when the options are malformed; choiceErrors reports that case.
+function lengthRanks({ options, answer }) {
+  if (!Array.isArray(options) || !options.every((o) => typeof o === 'string')) return null
+  if (!Number.isInteger(answer) || answer < 0 || answer >= options.length) return null
+  const lengths = [...new Set(options.map((o) => o.length))].sort((x, y) => y - x)
+  const top = lengths.indexOf(options[answer].length)
+  return { top, bottom: lengths.length - 1 - top }
+}
+
+function lengthRankErrors(questions, label) {
+  const ranks = questions.map(lengthRanks).filter(Boolean)
+  const errors = []
+  for (const [end, word] of [['top', 'longest'], ['bottom', 'shortest']]) {
+    const counts = new Map()
+    for (const r of ranks) counts.set(r[end], (counts.get(r[end]) ?? 0) + 1)
+    for (const [rank, hits] of [...counts].sort((x, y) => x[0] - y[0])) {
+      if (hits > MAX_RANK_SHARE * questions.length) {
+        errors.push(
+          `${label}: right answer is the ${ordinal(rank + 1)}${word} option in ${hits} of ${questions.length}, at most ${MAX_RANK_SHARE * 100}%`,
+        )
+      }
+    }
+  }
+  return errors
 }
 
 function questionErrors(bank, lessonIds, minSize, label) {
@@ -52,7 +71,7 @@ function questionErrors(bank, lessonIds, minSize, label) {
     errors.push(...choiceErrors(q.id, q))
     if (!lessonIds.has(q.lesson)) errors.push(`${q.id}: lesson ${q.lesson} is not a lesson here`)
   }
-  errors.push(...longestErrors(bank, `${label} bank`))
+  errors.push(...lengthRankErrors(bank, `${label} bank`))
   return errors
 }
 
@@ -134,7 +153,7 @@ export function validateLevel(level) {
   const puzzles = lessons.flatMap((l) => l.activities ?? []).filter((a) => a.type === 'order' || a.type === 'match')
   if (puzzles.length === 0) errors.push(`${level.id}: needs at least one puzzle (order or match)`)
   const mcqs = lessons.flatMap((l) => l.activities ?? []).filter((a) => a.type === 'mcq')
-  errors.push(...longestErrors(mcqs, `${level.id} lesson mcqs`))
+  errors.push(...lengthRankErrors(mcqs, `${level.id} lesson mcqs`))
   errors.push(...questionErrors(level.bank, new Set(ids), MIN_BANK, level.id))
   const calls = level.calls ?? []
   if (calls.length < 1 || calls.length > 2) errors.push(`${level.id}: needs 1–2 call templates, has ${calls.length}`)
