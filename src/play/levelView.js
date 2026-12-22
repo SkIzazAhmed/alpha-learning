@@ -25,16 +25,27 @@ export function worldStatus(state, world) {
   }
 }
 
-// Where "Continue" goes: the first unfinished lesson, else the first level test not passed,
-// else the first available world's boss, else that world. { to, label }.
+// Where "Continue" goes, along the path that can earn: the first level (in order) whose
+// test is not passed decides it (its first unfinished lesson, then its unanswered trade
+// calls, then its test); once a world's tests are all passed, its boss; once that is
+// cleared, the next available world. { to, label }.
 export function nextStep(state) {
-  for (const level of LEVELS) {
-    const lesson = level.lessons.find((l) => state.lessons[l.id] !== true)
-    if (lesson) return { to: `/lesson/${lesson.id}`, label: `Continue: ${lesson.title}` }
+  const worlds = WORLDS.filter((w) => w.available)
+  for (const world of worlds) {
+    for (const level of levelsOf(world.id)) {
+      if (state.tests[level.id]?.passed) continue
+      const lesson = level.lessons.find((l) => state.lessons[l.id] !== true)
+      if (lesson) return { to: `/lesson/${lesson.id}`, label: `Continue: ${lesson.title}` }
+      const call = level.calls.findIndex((_, i) => !state.calls[`${level.id}:${i + 1}`]?.answer)
+      if (call >= 0) {
+        return { to: `/level/${level.id}/call/${call + 1}`, label: `Continue: ${level.title}, trade call ${call + 1}` }
+      }
+      return { to: `/level/${level.id}/test`, label: `Continue: ${level.title} level test` }
+    }
+    if (!state.bosses[String(world.id)]?.passed) {
+      return { to: `/world/${world.id}/boss`, label: `Continue: World ${world.id} boss round` }
+    }
   }
-  const level = LEVELS.find((l) => !state.tests[l.id]?.passed)
-  if (level) return { to: `/level/${level.id}`, label: `Continue: ${level.title} level test` }
-  const world = WORLDS.find((w) => w.available && !state.bosses[String(w.id)]?.passed)
-  if (world) return { to: `/world/${world.id}/boss`, label: `Continue: World ${world.id} boss round` }
-  return { to: '/world/1', label: 'Revisit World 1' }
+  const last = worlds[worlds.length - 1]
+  return { to: `/world/${last.id}`, label: `World ${last.id} cleared` }
 }
