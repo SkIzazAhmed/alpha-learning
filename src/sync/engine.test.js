@@ -423,6 +423,23 @@ describe('activity log', () => {
     for (const [args] of logDays.mock.calls) expect(args.userId).toBe(user.id)
     for (const [args] of touch.mock.calls) expect(args).toEqual({ userId: user.id })
   })
+
+  it('still logs the good days when the server refuses one day in the batch', async () => {
+    const c = clock()
+    const remote = createFakeRemote({ user })
+    const real = remote.logDays
+    let bad = null
+    remote.logDays = (args) => (args.days.includes(bad) ? Promise.reject(new Error('row-level security')) : real(args))
+    const a = track(device(remote, c))
+    await a.sync.start()
+    a.store.completeLesson(A1)
+    const day1 = a.store.today()
+    c.days(1)
+    a.store.completeLesson(A2)
+    bad = a.store.today()
+    await a.sync.flush()
+    expect(remote._activity.map((r) => r.day)).toEqual([day1])
+  })
 })
 
 // A remote that serves whichever account is signed in, as one browser does across sign-ins.

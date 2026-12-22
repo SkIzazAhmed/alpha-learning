@@ -273,10 +273,27 @@ export function createSync({
       .sort()
     try {
       if (days.length) {
-        await remote.logDays({ days, userId: user.id })
+        let done = days
+        try {
+          await remote.logDays({ days, userId: user.id })
+        } catch (err) {
+          if (err?.offline) throw err
+          // The server refuses a day outside its window (a clock far ahead or behind): log the
+          // days one by one so a single bad day doesn't block the rest.
+          done = []
+          for (const d of days) {
+            if (stopped) return
+            try {
+              await remote.logDays({ days: [d], userId: user.id })
+              done.push(d)
+            } catch (one) {
+              if (one?.offline) throw one
+            }
+          }
+        }
         // Stopped meanwhile (signed out): the sign-out may already have wiped the record.
         if (stopped) return
-        days.forEach((d) => logged.add(d))
+        done.forEach((d) => logged.add(d))
         try {
           storage.setItem(loggedKey, JSON.stringify([...logged].sort()))
         } catch {

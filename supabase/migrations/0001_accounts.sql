@@ -187,7 +187,8 @@ as $$
     select 1 from public.admins a
     where lower(a.email) = lower(auth.jwt() ->> 'email')
   )
-  and coalesce(auth.jwt() -> 'app_metadata' ->> 'provider', '') = 'google';
+  and (coalesce(auth.jwt() -> 'app_metadata' ->> 'provider', '') = 'google'
+       or coalesce(auth.jwt() -> 'app_metadata' -> 'providers', '[]'::jsonb) ? 'google');
 $$;
 
 revoke execute on function public.is_admin() from public, anon;
