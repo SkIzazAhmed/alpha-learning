@@ -97,6 +97,27 @@ describe('useClock', () => {
     expect(result.current).toBe(123)
   })
 
+  it('ticks on the whole-second boundary since the start, not a second after mounting', () => {
+    const start = t - 29500
+    const { result } = renderHook(() => useClock(start, now))
+    expect(result.current).toBe(29)
+    act(() => {
+      t += 500
+      vi.advanceTimersByTime(500)
+    })
+    expect(result.current).toBe(30)
+  })
+
+  it('catches up as soon as the page is shown again', () => {
+    const start = t
+    const { result } = renderHook(() => useClock(start, now))
+    act(() => {
+      t += 45300 // timers held back while the page was hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(result.current).toBe(45)
+  })
+
   it('is 0 without a start time', () => {
     const { result } = renderHook(() => useClock(undefined, now))
     expect(result.current).toBe(0)
@@ -134,6 +155,23 @@ describe('CallPlayer', () => {
     click(callOf().profit ? 'Profit' : 'Loss')
     expect(screen.getByText('Good call')).toBeInTheDocument()
     expect(fund(api.state)).toBe(before + 2000)
+  })
+
+  it('the shown reward drops at 30.0 s, matching what the store pays, even when reopened mid-second', () => {
+    const storage = prepared()
+    const s = createStore(storage, { now })
+    s.viewCall(L1, 1)
+    t += 29500 // reopened half a second before the first hint
+    renderIn(<CallPlayer levelId={L1} n={1} />, storage)
+    expect(reward()).toContain('+$4,000')
+    act(() => {
+      t += 600
+      vi.advanceTimersByTime(600)
+    })
+    expect(reward()).toContain('+$3,000')
+    const before = fund(api.state)
+    click(callOf().profit ? 'Profit' : 'Loss')
+    expect(fund(api.state)).toBe(before + 3000)
   })
 
   it('reloading mid-call shows the same facts and keeps the clock running', () => {
