@@ -2,6 +2,8 @@
 
 AlphaLearn is a game that teaches the ideas in *Finding Alphas*. You play through worlds and levels: short lessons, puzzles, trade calls, level tests and a boss round, with a pretend fund that grows and shrinks as you go. It is built for phones, can be installed, and works offline after the first visit.
 
+Play it at https://alpha-learning-six.vercel.app/
+
 World 1 (chapters 1 to 3 and its boss round) is playable. Worlds 2 to 5 show as coming soon.
 
 The money is pretend and the data in every exercise is made up. Progress stays in your browser; nothing is sent anywhere.
