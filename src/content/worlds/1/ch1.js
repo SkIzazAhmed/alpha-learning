@@ -42,7 +42,7 @@ const lessons = [
         options: [
           'Markets are never efficient, so almost any idea works',
           'Prices only reach fair value because people trade on gaps, and an alpha aims to be one of those trades',
-          'An alpha that trades every day always beats the market',
+          'An alpha that trades every single day will always beat the market, because more trades mean more chances to win',
         ],
         answer: 1,
         explain: 'Efficiency doesn’t happen by itself. A gap between price and value closes because someone trades on it, and an alpha earns by being one of those traders. Trading a lot guarantees nothing.',
@@ -140,7 +140,7 @@ const lessons = [
         options: [
           'Sharpe 2.0, but only with a window of exactly 7 days',
           'Sharpe 1.5, about the same for 5 to 10 days, and it works in Europe too',
-          'Sharpe 1.8 from a formula with twelve tuned numbers',
+          'Sharpe 1.8 from a formula with twelve carefully tuned numbers that fit the past well',
         ],
         answer: 1,
         explain: 'Steady results across settings and regions point to a real effect. A result that needs one exact setting or many tuned numbers is more likely to be fitted to the past.',
@@ -155,7 +155,7 @@ const bank = [
     q: 'Each day an alpha gives every stock a number. What is that number best thought of as?',
     options: [
       'The exact price it expects the stock to close at tomorrow',
-      'A forecast of how well the stock should do compared with the others',
+      'A forecast of how it will do against the other stocks',
       'How much the stock moved today',
       'How risky the stock is',
     ],
@@ -180,8 +180,8 @@ const bank = [
     id: 'w1-ch1-q03',
     q: 'If markets are close to efficient, why can alphas exist at all?',
     options: [
-      'Prices only reach fair value because people trade on gaps, and an alpha aims to be one of those trades',
-      'Markets drift up over time, and alphas ride that drift',
+      'Prices reach fair value only because people trade on the gaps, and alphas are such trades',
+      'Markets drift upward over time, so any alpha that simply holds stocks and waits will earn money',
       'Most traders ignore data, so any data-based idea wins',
       'Alphas earn by trading more often than everyone else',
     ],
@@ -205,7 +205,7 @@ const bank = [
   {
     id: 'w1-ch1-q05',
     q: 'In your alpha’s position table, a stock’s cell is −$2,000 today. What does that mean?',
-    options: ['You own $2,000 of it', 'You are short $2,000 of it and gain if it falls', 'You lost $2,000 on it', 'You will buy it tomorrow'],
+    options: ['You own $2,000 of it and gain if its price rises', 'You are short $2,000 of it and gain if it falls', 'You lost $2,000 on it', 'You will buy it tomorrow'],
     answer: 1,
     explain: 'Cells are positions, not profits. A negative position is a short sale, which makes money when the price drops.',
     lesson: L2,
@@ -251,7 +251,7 @@ const bank = [
     id: 'w1-ch1-q10',
     q: 'A data field for a stock has not changed in five years, while its price jumped around. Can that field explain the price moves?',
     options: [
-      'Yes, steady data is the most reliable',
+      'Yes: data that holds steady for years is the most reliable kind to use',
       'Only if you rank it',
       'No: something that never changed cannot explain changes',
       'Only for large companies',
@@ -282,7 +282,7 @@ const bank = [
     options: [
       'BRAIN will not run it otherwise',
       'It makes the expression shorter',
-      'So you can tweak the numbers until the test looks best',
+      'So that you can keep tweaking the numbers in it until the backtest result looks its very best',
       'If you can’t say what it bets on, a good test result is more likely luck',
     ],
     answer: 3,
@@ -306,7 +306,7 @@ const bank = [
     id: 'w1-ch1-q15',
     q: 'Your alpha’s input data changed sharply today, but its positions stayed exactly the same. What does that suggest?',
     options: [
-      'That is ideal: steady positions are always best',
+      'That is ideal: positions that stay steady whatever the data does are always best',
       'Sharpe must be high',
       'The alpha is not reacting to the information it is meant to use',
       'The data must be wrong',
@@ -319,7 +319,7 @@ const bank = [
     id: 'w1-ch1-q16',
     q: 'An alpha scores Sharpe 2.1 with a 10-day window, but 0.3 with 9 days and 0.4 with 11 days. What is the best reading?',
     options: [
-      'It is excellent: keep 10 days',
+      'It is excellent: 10 days is clearly the right window, so keep it and submit',
       'It is fragile: the good result at exactly 10 days is probably luck',
       'Windows never matter',
       'Switch to 9 days',
@@ -360,7 +360,7 @@ const bank = [
     options: [
       'It is at its best now',
       'Profit history does not matter',
-      'It needs a longer formula',
+      'It needs a longer formula with more tuned numbers to bring it back',
       'It may have stopped working, so check before relying on it',
     ],
     answer: 3,

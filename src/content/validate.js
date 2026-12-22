@@ -5,6 +5,9 @@ const MAX_NOTE_WORDS = 150
 const MIN_BANK = 15
 const MIN_BOSS_BANK = 30
 const CALL_SEEDS = 200
+// The right answer may be the longest option (ties count) in at most this share of a set,
+// so length alone can't give it away.
+const MAX_LONGEST_SHARE = 0.4
 export const LABS = ['build-alpha', 'fitness', 'turnover', 'overfit', 'drawdown', 'diversity']
 
 const filled = (s) => typeof s === 'string' && s.trim().length > 0
@@ -26,6 +29,16 @@ function choiceErrors(where, { options, answer, explain }) {
   return errors
 }
 
+const rightIsLongest = ({ options, answer }) =>
+  Array.isArray(options) && options[answer]?.length === Math.max(...options.map((o) => o.length))
+
+function longestErrors(questions, label) {
+  const hits = questions.filter(rightIsLongest).length
+  return hits > MAX_LONGEST_SHARE * questions.length
+    ? [`${label}: right answer is the longest option in ${hits} of ${questions.length}, at most ${MAX_LONGEST_SHARE * 100}%`]
+    : []
+}
+
 function questionErrors(bank, lessonIds, minSize, label) {
   const errors = []
   if (!Array.isArray(bank) || bank.length < minSize) {
@@ -39,6 +52,7 @@ function questionErrors(bank, lessonIds, minSize, label) {
     errors.push(...choiceErrors(q.id, q))
     if (!lessonIds.has(q.lesson)) errors.push(`${q.id}: lesson ${q.lesson} is not a lesson here`)
   }
+  errors.push(...longestErrors(bank, `${label} bank`))
   return errors
 }
 
@@ -119,6 +133,8 @@ export function validateLevel(level) {
   for (const lesson of lessons) errors.push(...lessonErrors(lesson))
   const puzzles = lessons.flatMap((l) => l.activities ?? []).filter((a) => a.type === 'order' || a.type === 'match')
   if (puzzles.length === 0) errors.push(`${level.id}: needs at least one puzzle (order or match)`)
+  const mcqs = lessons.flatMap((l) => l.activities ?? []).filter((a) => a.type === 'mcq')
+  errors.push(...longestErrors(mcqs, `${level.id} lesson mcqs`))
   errors.push(...questionErrors(level.bank, new Set(ids), MIN_BANK, level.id))
   const calls = level.calls ?? []
   if (calls.length < 1 || calls.length > 2) errors.push(`${level.id}: needs 1–2 call templates, has ${calls.length}`)
