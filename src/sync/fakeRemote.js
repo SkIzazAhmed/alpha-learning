@@ -31,6 +31,11 @@ export function createFakeRemote({ user = null, admins = [], rows = {}, storage 
     if (!db.user) throw new Error('Not signed in')
     return db.user.id
   }
+  const mine = (expected) => {
+    const id = me()
+    if (expected !== undefined && expected !== id) throw new Error('Signed in to another account')
+    return id
+  }
   const isAdmin = () => admins.some((email) => email.toLowerCase() === db.user?.email.toLowerCase())
   const asAdmin = (fn) =>
     call(() => {
@@ -63,14 +68,14 @@ export function createFakeRemote({ user = null, admins = [], rows = {}, storage 
         setUser(next)
       }),
     signOut: () => call(() => setUser(null)),
-    pull: () =>
+    pull: ({ userId } = {}) =>
       call(() => {
-        const row = db.rows[me()]
+        const row = db.rows[mine(userId)]
         return row ? { state: row.state, version: row.version } : null
       }),
-    push: ({ state, summary, expected }) =>
+    push: ({ state, summary, expected, userId }) =>
       call(() => {
-        const id = me()
+        const id = mine(userId)
         if ((db.rows[id]?.version ?? 0) !== expected) return { ok: false, conflict: true }
         return { ok: true, version: write(id, { state, summary }) }
       }),

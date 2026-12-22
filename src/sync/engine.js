@@ -117,7 +117,7 @@ export function createSync({
     if (stopped) return false
     let row
     try {
-      row = await remote.pull()
+      row = await remote.pull({ userId: user.id })
     } catch (err) {
       return failed(err)
     }
@@ -213,7 +213,7 @@ export function createSync({
       const state = store.get()
       let res
       try {
-        res = await remote.push({ state, summary: summaryOf(state, store.today()), expected: version })
+        res = await remote.push({ state, summary: summaryOf(state, store.today()), expected: version, userId: user.id })
       } catch (err) {
         return failed(err)
       }

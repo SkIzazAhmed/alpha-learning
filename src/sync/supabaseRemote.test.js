@@ -122,6 +122,16 @@ describe('data', () => {
     expect(await remote.push(args)).toEqual({ ok: false, conflict: true })
   })
 
+  it("refuses a pull or push named for another account than the session's", async () => {
+    const client = mockClient()
+    const remote = createSupabaseRemote(client)
+    await expect(remote.pull({ userId: 'u2' })).rejects.toThrow(/another account/)
+    await expect(remote.push({ state: {}, summary: {}, expected: 0, userId: 'u2' })).rejects.toThrow(/another account/)
+    expect(client.from).not.toHaveBeenCalled()
+    expect(client.rpc).not.toHaveBeenCalled()
+    expect(await remote.pull({ userId: 'u1' })).toBeNull()
+  })
+
   it('logs days once each, ignoring ones already there', async () => {
     const client = mockClient()
     const remote = createSupabaseRemote(client)

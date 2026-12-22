@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import Loading from '@/components/Loading.jsx'
+import { Button } from '@/components/ui/button'
 import { StoreProvider, useStore } from '@/progress/StoreProvider.jsx'
 import { STORAGE_KEY } from '@/progress/store.js'
 import { ThemeProvider } from '@/themes/ThemeProvider.jsx'
@@ -74,18 +75,26 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
   const [storage] = useState(() => givenStorage ?? browserStorage())
   const [remote, setRemote] = useState(given ?? null)
   const [user, setUser] = useState(undefined) // undefined until the session is known
-  const [isAdmin, setAdmin] = useState(false)
+  // The admin answer belongs to the account it was asked for, so it never carries over a switch.
+  const [admin, setAdmin] = useState({ id: null, yes: false })
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (given) return undefined
     let live = true
-    loadRemote(config ?? syncConfig())
-      .then((loaded) => live && loaded && setRemote(loaded))
-      .catch(() => {})
+    loadRemote(config ?? syncConfig()).then(
+      (loaded) => {
+        if (!live) return
+        if (loaded) setRemote(loaded)
+        else setLoadFailed(true)
+      },
+      () => live && setLoadFailed(true),
+    )
     return () => {
       live = false
     }
-  }, [given, config])
+  }, [given, config, attempt])
 
   useEffect(() => {
     if (!remote) return undefined
@@ -106,13 +115,27 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
   }, [remote])
 
   const userId = user?.id ?? null
+  const isAdmin = !!userId && admin.id === userId && admin.yes
+
+  // However the session ended or changed (another tab, an expired refresh, a different player),
+  // the previous account's progress leaves this browser. This runs after the old account's
+  // store and engine have unmounted, so nothing writes the keys back.
+  const previous = useRef(null)
   useEffect(() => {
-    setAdmin(false)
+    const before = previous.current
+    previous.current = userId
+    if (before && before !== userId) {
+      forget(storage, `${STORAGE_KEY}:${before}`)
+      forget(storage, `alphaLearn.sync:${before}`)
+    }
+  }, [userId, storage])
+
+  useEffect(() => {
     if (!remote || !userId) return undefined
     let live = true
     remote.isAdmin().then(
-      (yes) => live && setAdmin(yes === true),
-      () => {},
+      (yes) => live && setAdmin({ id: userId, yes: yes === true }),
+      () => live && setAdmin({ id: userId, yes: false }),
     )
     return () => {
       live = false
@@ -121,6 +144,19 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
 
   const signIn = useCallback(() => remote.signIn(), [remote])
   const signedOut = useCallback(() => setUser(null), [])
+
+  if (loadFailed && !remote) {
+    return (
+      <AccountContext.Provider value={{ ...OFF, mode: 'on' }}>
+        <LoadFailed
+          onRetry={() => {
+            setLoadFailed(false)
+            setAttempt((n) => n + 1)
+          }}
+        />
+      </AccountContext.Provider>
+    )
+  }
 
   if (!remote || user === undefined) {
     return (
@@ -149,6 +185,19 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
         {children}
       </SignedIn>
     </StoreProvider>
+  )
+}
+
+function LoadFailed({ onRetry }) {
+  return (
+    <main className="flex flex-col items-start gap-3 p-6">
+      <p role="alert" className="text-base">
+        Couldn't start AlphaLearn. Check your connection and try again.
+      </p>
+      <Button className="min-h-11" onClick={onRetry}>
+        Try again
+      </Button>
+    </main>
   )
 }
 

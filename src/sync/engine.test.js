@@ -599,3 +599,34 @@ describe('comparing copies', () => {
     expect(a.sync.status()).toBe('saved')
   })
 })
+
+describe('account guard', () => {
+  it("names the engine's account on every pull and push", async () => {
+    const c = clock()
+    const remote = createFakeRemote({ user })
+    const pull = vi.spyOn(remote, 'pull')
+    const push = vi.spyOn(remote, 'push')
+    const a = track(device(remote, c))
+    await a.sync.start()
+    a.store.completeLesson(A1)
+    expect(await a.sync.flush()).toBe(true)
+    expect(pull.mock.calls.length).toBeGreaterThan(0)
+    for (const [args] of pull.mock.calls) expect(args).toEqual({ userId: user.id })
+    expect(push.mock.calls.length).toBeGreaterThan(0)
+    for (const [args] of push.mock.calls) expect(args.userId).toBe(user.id)
+  })
+
+  it('reads and writes nothing while the session belongs to someone else', async () => {
+    const c = clock()
+    const other = { id: 'u2', name: 'Ravi', email: 'ravi@example.com' }
+    // This engine is still for u1, but the browser's session has already moved on to u2.
+    const remote = createFakeRemote({ user: other, rows: { u2: { state: { ...defaultState(), ledger: [GIFT] }, version: 1 } } })
+    const a = track(device(remote, c))
+    await a.sync.start()
+    a.store.completeLesson(A1)
+    expect(await a.sync.flush()).toBe(false)
+    expect(remote._rows.u2.version).toBe(1)
+    expect(a.store.get().ledger.some((e) => e.id === GIFT.id)).toBe(false)
+    expect(a.sync.status()).toBe('offline')
+  })
+})

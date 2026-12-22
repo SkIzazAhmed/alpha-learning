@@ -45,6 +45,13 @@ export function createSupabaseRemote(client, { storage = window.localStorage } =
     return current.user.id
   }
 
+  // A step named for one account never runs under another's session (a switch mid-push).
+  const mine = async (expected) => {
+    const id = await userId()
+    if (expected !== undefined && expected !== id) throw new Error('Signed in to another account')
+    return id
+  }
+
   const rpc = (...args) => request(() => client.rpc(...args))
 
   return {
@@ -89,13 +96,13 @@ export function createSupabaseRemote(client, { storage = window.localStorage } =
       remember(null)
     },
 
-    async pull() {
-      const id = await userId()
+    async pull({ userId: expected } = {}) {
+      const id = await mine(expected)
       return request(() => client.from('progress').select('state, version').eq('user_id', id).maybeSingle())
     },
 
-    async push({ state, summary, expected }) {
-      await userId()
+    async push({ state, summary, expected, userId: owner }) {
+      await mine(owner)
       const version = await rpc('push_progress', { p_state: state, p_summary: summary, p_expected: expected })
       return version === null ? { ok: false, conflict: true } : { ok: true, version }
     },

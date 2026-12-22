@@ -216,3 +216,66 @@ describe('StrictMode', () => {
     expect(pulls.mock.calls.length).toBeLessThanOrEqual(3)
   })
 })
+
+// A fake whose session changes can be pushed from outside, as another tab or an expired
+// refresh would.
+function switchable(remote) {
+  const listeners = new Set()
+  return {
+    ...remote,
+    onUserChange(fn) {
+      listeners.add(fn)
+      return () => listeners.delete(fn)
+    },
+    emit: (next) => listeners.forEach((fn) => fn(next)),
+  }
+}
+
+describe('the session ends or changes outside Settings', () => {
+  it("signed out elsewhere: this account's progress leaves the browser", async () => {
+    const remote = switchable(createFakeRemote({ user }))
+    const { storage } = renderAt('/settings', { remote })
+    await waitFor(() => expect(remote._rows.u1).toBeTruthy())
+    fireEvent.click(await screen.findByRole('switch', { name: 'Sound' }))
+    storage.setItem(`alphaLearn.sync:${user.id}`, '[]')
+    expect(storage.has(accountKey)).toBe(true)
+    await act(async () => remote.emit(null))
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
+    expect(storage.has(accountKey)).toBe(false)
+    expect(storage.has(`alphaLearn.sync:${user.id}`)).toBe(false)
+  })
+
+  it("another player signs in: the first one's progress leaves the browser, with no Admin flash", async () => {
+    const other = { id: 'u2', name: 'Ravi Kumar', email: 'ravi@example.com' }
+    const remote = switchable(createFakeRemote({ user, admins: [user.email] }))
+    const { storage } = renderAt('/settings', { remote })
+    expect(await screen.findByRole('link', { name: 'Admin' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('switch', { name: 'Sound' }))
+    expect(storage.has(accountKey)).toBe(true)
+
+    remote.isAdmin = () => new Promise(() => {}) // the new player's check never answers
+    const added = []
+    const watch = new MutationObserver((records) => records.forEach((r) => added.push(...r.addedNodes)))
+    watch.observe(document.body, { childList: true, subtree: true })
+    await act(async () => remote.emit(other))
+    expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument()
+    added.push(...watch.takeRecords().flatMap((r) => [...r.addedNodes]))
+    watch.disconnect()
+    const flashed = added.some((n) => n.nodeType === 1 && (n.matches('a[href="/admin"]') || n.querySelector('a[href="/admin"]')))
+    expect(flashed).toBe(false)
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull()
+    expect(storage.has(accountKey)).toBe(false)
+  })
+})
+
+describe('guest choice dialog', () => {
+  it('has no close button and starts on keeping the account', async () => {
+    const storage = memoryStorage()
+    storage.setItem(STORAGE_KEY, JSON.stringify(played('w1-ch1-l1')))
+    const remote = createFakeRemote({ user, rows: { u1: { state: played('w1-ch1-l2'), version: 1 } } })
+    renderAt('/', { storage, remote })
+    const keep = await screen.findByRole('button', { name: "Keep your account's progress" })
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+    await waitFor(() => expect(keep).toHaveFocus())
+  })
+})

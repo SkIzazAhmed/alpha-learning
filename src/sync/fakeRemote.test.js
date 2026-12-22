@@ -137,3 +137,14 @@ it('keeps rows and the session in storage when given one', async () => {
   expect((await createFakeRemote({ storage: localStorage }).getUser()).id).toBe('demo-user')
   expect(localStorage.getItem('alphaLearn.fakeRemote')).not.toBeNull()
 })
+
+describe('account guard', () => {
+  it("refuses a pull or push named for another account than the session's", async () => {
+    const remote = createFakeRemote({ user })
+    await expect(remote.pull({ userId: 'u2' })).rejects.toThrow(/another account/)
+    await expect(remote.push({ state: {}, summary: {}, expected: 0, userId: 'u2' })).rejects.toThrow(/another account/)
+    expect(remote._rows.u1).toBeUndefined()
+    expect(await remote.pull({ userId: 'u1' })).toBeNull()
+    expect(await remote.push({ state: {}, summary: {}, expected: 0, userId: 'u1' })).toEqual({ ok: true, version: 1 })
+  })
+})
