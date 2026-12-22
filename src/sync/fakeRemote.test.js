@@ -75,8 +75,8 @@ it('rejects every call as offline until back online', async () => {
   remote._setOffline(true)
   const calls = [
     () => remote.getUser(), () => remote.signIn(), () => remote.signOut(), () => remote.pull(),
-    () => save(remote, 0), () => remote.logDays(['2026-12-01']), () => remote.touch(),
-    () => remote.isAdmin(), () => remote.adminPlayers(), () => remote.adminActivity(30),
+    () => save(remote, 0), () => remote.logDays({ days: ['2026-12-01'], userId: 'u1' }), () => remote.touch({ userId: 'u1' }),
+    () => remote.isAdmin(), () => remote.adminPlayers(), () => remote.adminActivity('2026-11-23'),
   ]
   for (const call of calls) await expect(call()).rejects.toMatchObject({ offline: true })
   remote._setOffline(false)
@@ -85,12 +85,19 @@ it('rejects every call as offline until back online', async () => {
 
 it('stores each logged day once', async () => {
   const remote = createFakeRemote({ user })
-  await remote.logDays(['2026-12-01', '2026-12-02'])
-  await remote.logDays(['2026-12-02', '2026-12-02'])
+  await remote.logDays({ days: ['2026-12-01', '2026-12-02'], userId: 'u1' })
+  await remote.logDays({ days: ['2026-12-02', '2026-12-02'], userId: 'u1' })
   expect(remote._activity).toEqual([
     { user_id: 'u1', day: '2026-12-01' },
     { user_id: 'u1', day: '2026-12-02' },
   ])
+})
+
+it('refuses to log days or mark seen for another account than the session\'s', async () => {
+  const remote = createFakeRemote({ user })
+  await expect(remote.logDays({ days: ['2026-12-01'], userId: 'u2' })).rejects.toThrow(/another account/)
+  await expect(remote.touch({ userId: 'u2' })).rejects.toThrow(/another account/)
+  expect(remote._activity).toEqual([])
 })
 
 describe('admin', () => {
@@ -98,13 +105,13 @@ describe('admin', () => {
     const remote = createFakeRemote({ user, admins: ['boss@example.com'] })
     expect(await remote.isAdmin()).toBe(false)
     await expect(remote.adminPlayers()).rejects.toThrow('not an admin')
-    await expect(remote.adminActivity(30)).rejects.toThrow('not an admin')
+    await expect(remote.adminActivity('2026-11-23')).rejects.toThrow('not an admin')
   })
 
   it('lists every player, with when they were last seen', async () => {
     const rows = { u2: { name: 'Ben', email: 'ben@example.com', state: {}, summary: { fund: 5 }, version: 1 } }
     const remote = createFakeRemote({ user, admins: ['ASHA@example.com'], rows })
-    await remote.touch()
+    await remote.touch({ userId: 'u1' })
     expect(await remote.isAdmin()).toBe(true)
     expect(await remote.adminPlayers()).toEqual([
       { user_id: 'u2', name: 'Ben', email: 'ben@example.com', last_seen_at: null, summary: { fund: 5 } },
@@ -112,16 +119,21 @@ describe('admin', () => {
     ])
   })
 
-  it('counts players per day over the last days asked for', async () => {
-    vi.useFakeTimers({ now: new Date('2026-12-22T12:00:00Z') })
+  it('counts players per day from the day asked for', async () => {
     const remote = createFakeRemote({ user, admins: [user.email] })
     remote._activity.push({ user_id: 'u2', day: '2026-12-22' }, { user_id: 'u2', day: '2026-12-20' })
-    await remote.logDays(['2026-12-22', '2026-12-19'])
-    expect(await remote.adminActivity(3)).toEqual([
+    await remote.logDays({ days: ['2026-12-22', '2026-12-19'], userId: 'u1' })
+    expect(await remote.adminActivity('2026-12-20')).toEqual([
       { day: '2026-12-20', players: 1 },
       { day: '2026-12-22', players: 2 },
     ])
-    vi.useRealTimers()
+  })
+
+  it('rejects a start day that is not a date', async () => {
+    const remote = createFakeRemote({ user, admins: [user.email] })
+    for (const bad of [30, '2026-12', '2026-13-01', '2026-02-30', 'x']) {
+      await expect(remote.adminActivity(bad)).rejects.toThrow(/start day/)
+    }
   })
 })
 

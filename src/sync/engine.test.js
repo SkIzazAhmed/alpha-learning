@@ -416,10 +416,12 @@ describe('activity log', () => {
     await again.sync.start()
     again.store.setSound(true)
     await again.sync.flush()
-    const logged = logDays.mock.calls.flatMap(([days]) => days)
+    const logged = logDays.mock.calls.flatMap(([{ days }]) => days)
     expect(logged).toEqual([day1, day2])
     expect(remote._activity).toHaveLength(2)
     expect(touch).toHaveBeenCalled()
+    for (const [args] of logDays.mock.calls) expect(args.userId).toBe(user.id)
+    for (const [args] of touch.mock.calls) expect(args).toEqual({ userId: user.id })
   })
 })
 
@@ -431,8 +433,8 @@ function switchingRemote(remotes) {
     switchTo: (id) => void (who = id),
     pull: () => on().pull(),
     push: (args) => on().push(args),
-    logDays: (days) => on().logDays(days),
-    touch: () => on().touch(),
+    logDays: (args) => on().logDays(args),
+    touch: (args) => on().touch(args),
   }
 }
 
@@ -639,7 +641,7 @@ describe('stop during the after-push logging', () => {
     await a.sync.start()
     let finish
     const real = remote.logDays
-    remote.logDays = vi.fn((days) => new Promise((resolve) => (finish = () => resolve(real(days)))))
+    remote.logDays = vi.fn((args) => new Promise((resolve) => (finish = () => resolve(real(args)))))
     a.store.completeLesson(A1)
     const flushed = a.sync.flush()
     await vi.waitFor(() => expect(remote.logDays).toHaveBeenCalled())
@@ -648,5 +650,136 @@ describe('stop during the after-push logging', () => {
     finish()
     await flushed
     expect(a.storage.getItem(`alphaLearn.sync:${user.id}`)).toBeNull()
+  })
+})
+
+describe('account guard after a push', () => {
+  it('logs no days and marks no one seen when the session moved to another account mid-push', async () => {
+    const c = clock()
+    const first = createFakeRemote({ user })
+    const ravi = { id: 'u2', name: 'Ravi', email: 'ravi@example.com' }
+    const second = createFakeRemote({ user: ravi, admins: [ravi.email] })
+    const remote = switchingRemote({ u1: first, u2: second })
+    remote.pull = (args) => first.pull(args)
+    const a = track(device(remote, c))
+    await a.sync.start()
+    const push = remote.push
+    remote.push = async (args) => {
+      const res = await push(args)
+      remote.switchTo('u2') // the browser signed in to another account meanwhile
+      return res
+    }
+    a.store.completeLesson(A1)
+    expect(await a.sync.flush()).toBe(true)
+    expect(second._activity).toEqual([])
+    expect(await second.adminPlayers()).toEqual([{ user_id: 'u2', name: 'Ravi', email: ravi.email, last_seen_at: null, summary: null }])
+  })
+})
+
+describe('settling when the page comes back', () => {
+  const runs = (d) => ids(d.store.get()).filter((id) => id.startsWith('run:'))
+
+  // Plays a day, then the page sits for two days: the day between was missed.
+  async function idleTwoDays() {
+    const c = clock()
+    const remote = createFakeRemote({ user })
+    const a = track(device(remote, c))
+    await a.sync.start()
+    a.store.completeLesson(A1)
+    expect(await a.sync.flush()).toBe(true)
+    c.days(2)
+    expect(runs(a)).toEqual([])
+    return { a, remote }
+  }
+
+  for (const how of ['focus', 'online', 'show']) {
+    it(`charges a missed day's running cost on ${how}, with no play`, async () => {
+      const { a } = await idleTwoDays()
+      a[how]()
+      await idle()
+      expect(runs(a)).toHaveLength(1)
+    })
+  }
+
+  it('settles even when that pull fails', async () => {
+    const { a, remote } = await idleTwoDays()
+    remote._setOffline(true)
+    a.focus()
+    await idle()
+    expect(runs(a)).toHaveLength(1)
+    expect(a.sync.status()).toBe('offline')
+  })
+
+  it('settles after the pull a version conflict makes', async () => {
+    const c = clock()
+    const remote = giftedRemote()
+    const a = track(device(remote, c))
+    await a.sync.start()
+    a.store.completeLesson(A1)
+    expect(await a.sync.flush()).toBe(true)
+    const settle = vi.spyOn(a.store, 'settle')
+    remote._writeBehind(rowState(remote))
+    a.store.setSound(true)
+    const pull = vi.spyOn(remote, 'pull')
+    expect(await a.sync.flush()).toBe(true)
+    expect(pull).toHaveBeenCalledTimes(1)
+    expect(settle).toHaveBeenCalledTimes(1)
+    expect(settle.mock.invocationCallOrder[0]).toBeGreaterThan(pull.mock.invocationCallOrder[0])
+  })
+
+  it('settles after the guest copy is kept on "device"', async () => {
+    const c = clock()
+    const remote = giftedRemote()
+    remote._rows.u1.state.lessons = { [A2]: true }
+    const storage = guestStorage(c, (g) => g.completeLesson(A1))
+    c.days(2)
+    const a = track(device(remote, c, storage))
+    const settle = vi.spyOn(a.store, 'settle')
+    const started = a.sync.start()
+    await idle()
+    expect(a.sync.guestChoice()).not.toBeNull()
+    const absorb = vi.spyOn(a.store, 'absorb')
+    a.sync.guestChoice().resolve('device')
+    await started
+    expect(settle).toHaveBeenCalled()
+    expect(settle.mock.invocationCallOrder.at(-1)).toBeGreaterThan(absorb.mock.invocationCallOrder.at(-1))
+    expect(runs(a)).toHaveLength(1)
+  })
+})
+
+describe('retrying after errors', () => {
+  it('waits 2 s, 4 s, 8 s and so on up to 60 s between retries, and starts again after a success', async () => {
+    const c = clock()
+    const remote = createFakeRemote({ user })
+    const a = track(device(remote, c))
+    await a.sync.start()
+    const real = remote.push
+    let fail = true
+    remote.push = vi.fn((args) => (fail ? Promise.reject(new Error('boom')) : real(args)))
+    a.store.completeLesson(A1)
+    await wait(2000) // the debounce
+    expect(remote.push).toHaveBeenCalledTimes(1)
+    const gaps = [2000, 4000, 8000, 16000, 32000, 60000, 60000]
+    for (const [i, gap] of gaps.entries()) {
+      await wait(gap - 1)
+      expect(remote.push).toHaveBeenCalledTimes(i + 1)
+      await wait(1)
+      expect(remote.push).toHaveBeenCalledTimes(i + 2)
+    }
+    // A change meanwhile does not cut the wait short.
+    a.store.setSound(true)
+    await wait(59000)
+    expect(remote.push).toHaveBeenCalledTimes(gaps.length + 1)
+    fail = false
+    await wait(1000)
+    expect(remote.push).toHaveBeenCalledTimes(gaps.length + 2)
+    expect(a.sync.status()).toBe('saved')
+
+    fail = true
+    a.store.completeLesson(A2)
+    await wait(2000)
+    const before = remote.push.mock.calls.length
+    await wait(2000)
+    expect(remote.push).toHaveBeenCalledTimes(before + 1)
   })
 })

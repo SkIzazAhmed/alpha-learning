@@ -112,17 +112,17 @@ export function createSupabaseRemote(client, { storage = window.localStorage } =
       return version === null ? { ok: false, conflict: true } : { ok: true, version }
     },
 
-    async logDays(days) {
+    async logDays({ days, userId: owner }) {
       if (days.length === 0) return
-      const id = await userId()
+      const id = await mine(owner)
       const rows = days.map((day) => ({ user_id: id, day }))
       await request(() =>
         client.from('activity').upsert(rows, { onConflict: 'user_id,day', ignoreDuplicates: true }),
       )
     },
 
-    async touch() {
-      const id = await userId()
+    async touch({ userId: owner } = {}) {
+      const id = await mine(owner)
       await request(() =>
         client.from('profiles').update({ last_seen_at: new Date().toISOString() }).eq('user_id', id),
       )
@@ -136,8 +136,9 @@ export function createSupabaseRemote(client, { storage = window.localStorage } =
       return (await rpc('admin_players')) ?? []
     },
 
-    async adminActivity(days) {
-      return (await rpc('admin_activity', { p_days: days })) ?? []
+    // from: the admin's own first day of the window, 'YYYY-MM-DD'.
+    async adminActivity(from) {
+      return (await rpc('admin_activity', { p_from: from })) ?? []
     },
   }
 }

@@ -2,7 +2,13 @@
 // the database's rules: versioned pushes, one activity row per player and day, admins by email.
 const KEY = 'alphaLearn.fakeRemote'
 const DEMO_USER = { id: 'demo-user', name: 'Demo Player', email: 'demo@example.com' }
-const DAY_MS = 86400000
+// A real calendar day 'YYYY-MM-DD', as the database's own check reads it.
+function isDay(v) {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  const [y, m, d] = v.split('-').map(Number)
+  const t = new Date(Date.UTC(y, m - 1, d))
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d
+}
 
 const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)))
 
@@ -79,16 +85,16 @@ export function createFakeRemote({ user = null, admins = [], rows = {}, storage 
         if ((db.rows[id]?.version ?? 0) !== expected) return { ok: false, conflict: true }
         return { ok: true, version: write(id, { state, summary }) }
       }),
-    logDays: (days) =>
+    logDays: ({ days, userId }) =>
       call(() => {
-        const id = me()
+        const id = mine(userId)
         for (const day of days) {
           if (!db.activity.some((a) => a.user_id === id && a.day === day)) db.activity.push({ user_id: id, day })
         }
       }),
-    touch: () =>
+    touch: ({ userId } = {}) =>
       call(() => {
-        db.profiles[me()].last_seen_at = new Date().toISOString()
+        db.profiles[mine(userId)].last_seen_at = new Date().toISOString()
       }),
     isAdmin: () => call(isAdmin),
     adminPlayers: () =>
@@ -105,11 +111,12 @@ export function createFakeRemote({ user = null, admins = [], rows = {}, storage 
           }
         })
       }),
-    adminActivity: (days) =>
+    // Days from `from` ('YYYY-MM-DD', the admin's own first day of the window) on.
+    adminActivity: (from) =>
       asAdmin(() => {
-        const since = new Date(Date.now() - (days - 1) * DAY_MS).toISOString().slice(0, 10)
+        if (!isDay(from)) throw new Error('invalid start day')
         const counts = {}
-        for (const { day } of db.activity) if (day >= since) counts[day] = (counts[day] ?? 0) + 1
+        for (const { day } of db.activity) if (day >= from) counts[day] = (counts[day] ?? 0) + 1
         return Object.keys(counts)
           .sort()
           .map((day) => ({ day, players: counts[day] }))

@@ -147,12 +147,20 @@ describe('data', () => {
     expect(await remote.pull({ userId: 'u1' })).toBeNull()
   })
 
+  it('refuses to log days or mark seen for another account than the session\'s', async () => {
+    const client = mockClient()
+    const remote = createSupabaseRemote(client)
+    await expect(remote.logDays({ days: ['2026-12-01'], userId: 'u2' })).rejects.toThrow(/another account/)
+    await expect(remote.touch({ userId: 'u2' })).rejects.toThrow(/another account/)
+    expect(client.from).not.toHaveBeenCalled()
+  })
+
   it('logs days once each, ignoring ones already there', async () => {
     const client = mockClient()
     const remote = createSupabaseRemote(client)
-    await remote.logDays([])
+    await remote.logDays({ days: [], userId: 'u1' })
     expect(client.from).not.toHaveBeenCalled()
-    await remote.logDays(['2026-12-01'])
+    await remote.logDays({ days: ['2026-12-01'], userId: 'u1' })
     expect(client.from).toHaveBeenCalledWith('activity')
     expect(client.query.upsert).toHaveBeenCalledWith(
       [{ user_id: 'u1', day: '2026-12-01' }],
@@ -162,7 +170,7 @@ describe('data', () => {
 
   it('marks the player as seen', async () => {
     const client = mockClient()
-    await createSupabaseRemote(client).touch()
+    await createSupabaseRemote(client).touch({ userId: 'u1' })
     expect(client.from).toHaveBeenCalledWith('profiles')
     expect(client.query.update).toHaveBeenCalledWith({ last_seen_at: expect.any(String) })
     expect(client.query.eq).toHaveBeenCalledWith('user_id', 'u1')
@@ -177,8 +185,8 @@ describe('data', () => {
     client.rpc.mockResolvedValueOnce(ok([{ user_id: 'u1' }]))
     expect(await remote.adminPlayers()).toEqual([{ user_id: 'u1' }])
     expect(client.rpc).toHaveBeenLastCalledWith('admin_players')
-    expect(await remote.adminActivity(30)).toEqual([])
-    expect(client.rpc).toHaveBeenLastCalledWith('admin_activity', { p_days: 30 })
+    expect(await remote.adminActivity('2026-11-23')).toEqual([])
+    expect(client.rpc).toHaveBeenLastCalledWith('admin_activity', { p_from: '2026-11-23' })
   })
 })
 

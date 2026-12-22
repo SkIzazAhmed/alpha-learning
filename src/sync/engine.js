@@ -7,6 +7,9 @@ export const GUEST_KEY = STORAGE_KEY
 export const DEBOUNCE_MS = 2000
 export const MAX_RETRIES = 3
 export const MAX_WAIT_MS = 10000
+// After an error that is not offline, the next try waits 2 s, then 4 s, 8 s… up to 60 s.
+export const RETRY_MS = 2000
+export const MAX_RETRY_MS = 60000
 
 // JSON with object keys sorted, so two equal states compare equal whatever their key order.
 export function stable(value) {
@@ -47,6 +50,8 @@ export function createSync({
   let offline = false
   let timer = null // the trailing debounce
   let maxTimer = null // the longest a change waits, from the first unpushed one
+  let retryTimer = null // the next try after an error that was not offline
+  let failures = 0 // errors in a row that were not offline; 0 after any success
   let choice = null
   let answer = null // settles the pending guest choice
   let queue = Promise.resolve()
@@ -102,13 +107,33 @@ export function createSync({
   }
 
   // Any failed remote step (offline or not) reads as offline. Unknown errors are retried after
-  // the debounce; offline ones wait for the next trigger (back online, focus, a change).
+  // a wait that doubles with each one in a row; offline ones wait for the next trigger (back
+  // online, focus, a change).
   function failed(err) {
     if (stopped) return false
     offline = true
     emit()
-    if (!isOffline(err) && dirty()) schedule()
+    if (!isOffline(err)) {
+      failures += 1
+      if (dirty()) retryLater()
+    }
     return false
+  }
+
+  function retryLater() {
+    cancel()
+    retryTimer = setTimer(fire, Math.min(MAX_RETRY_MS, RETRY_MS * 2 ** (failures - 1)))
+  }
+
+  const succeeded = () => {
+    failures = 0
+  }
+
+  // Running costs are settled after every pull, so a day missed while the page sat is charged
+  // when it is shown again (as R1 did), once the account's played days are known. Also when the
+  // pull failed: then settling goes by what this device knows.
+  function settle() {
+    if (!stopped) store.settle()
   }
 
   // Pulls and merges; false when offline, stopped or the guest choice was cancelled. A pull that
@@ -119,7 +144,9 @@ export function createSync({
     try {
       row = await remote.pull({ userId: user.id })
     } catch (err) {
-      return failed(err)
+      failed(err)
+      settle()
+      return false
     }
     if (stopped) return false
     if (!pulled) {
@@ -127,6 +154,8 @@ export function createSync({
     } else {
       take(row)
     }
+    succeeded()
+    settle()
     if (!dirty()) offline = false
     emit()
     return true
@@ -220,6 +249,7 @@ export function createSync({
       if (stopped) return false
       if (!res?.ok && !res?.conflict) return failed(new Error('Unexpected push result'))
       if (res.ok) {
+        succeeded()
         version = res.version
         synced = stable(state)
         offline = false
@@ -243,7 +273,7 @@ export function createSync({
       .sort()
     try {
       if (days.length) {
-        await remote.logDays(days)
+        await remote.logDays({ days, userId: user.id })
         // Stopped meanwhile (signed out): the sign-out may already have wiped the record.
         if (stopped) return
         days.forEach((d) => logged.add(d))
@@ -254,7 +284,7 @@ export function createSync({
         }
       }
       if (stopped) return
-      await remote.touch()
+      await remote.touch({ userId: user.id })
     } catch {
       // the push itself succeeded; days not logged now are logged after the next one
     }
@@ -263,8 +293,10 @@ export function createSync({
   function cancel() {
     if (timer !== null) clearTimer(timer)
     if (maxTimer !== null) clearTimer(maxTimer)
+    if (retryTimer !== null) clearTimer(retryTimer)
     timer = null
     maxTimer = null
+    retryTimer = null
   }
 
   function fire() {
@@ -273,8 +305,9 @@ export function createSync({
   }
 
   // A trailing debounce, but no change waits longer than MAX_WAIT_MS after the first unpushed one.
+  // A change during the wait after an error does not cut that wait short.
   function schedule() {
-    if (stopped || !ready) return
+    if (stopped || !ready || retryTimer !== null) return
     if (timer !== null) clearTimer(timer)
     timer = setTimer(fire, DEBOUNCE_MS)
     if (maxTimer === null) maxTimer = setTimer(fire, MAX_WAIT_MS)
@@ -315,10 +348,9 @@ export function createSync({
           enqueue(pushNow).catch(() => {})
         }
       })
+      // pullNow settles running costs once the account's played days are known (or offline).
       await enqueue(pullNow).catch(failed)
       if (stopped) return
-      // Running costs are settled only once the account's played days are known (or offline).
-      store.settle()
       ready = true
       emit()
       if (pulled && dirty()) await enqueue(pushNow).catch(() => {})
