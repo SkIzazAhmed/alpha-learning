@@ -4,6 +4,10 @@ import { validateLevel, validateBoss } from './validate.js'
 import { WORLDS, LEVELS, BOSSES, levelById, worldById, bossByWorld, unlockWorlds } from './worlds/index.js'
 import { makeCall } from '../game/calls.js'
 import { FITNESS_PRESETS, BUILD_PARTS, THRESHOLDS_NOTE } from './labs.js'
+import { bookRunsIn, bookWords, runDigest, RUN } from './bookGuard.js'
+
+// One digest file per world's chapters (src/content/book/world<n>.json), made by scripts/book-digests.mjs.
+const BOOK_FILES = Object.values(import.meta.glob('./book/*.json', { eager: true, import: 'default' }))
 
 const PERSONAL_ID_DIGESTS = [
   '7ba8e58935e1b3b2abf0c11851b0f370213bd5a42a3bb797b3e720bd0c4c8ca9',
@@ -452,6 +456,32 @@ describe('content', () => {
     const samples = LEVELS.flatMap((l) => l.calls.map((t) => makeCall(t, 0)))
     const text = JSON.stringify({ WORLDS, LEVELS, BOSSES, samples, FITNESS_PRESETS, BUILD_PARTS, THRESHOLDS_NOTE }, asText)
     expect(findBlocked(text, PERSONAL_ID_DIGESTS)).toEqual([])
+  })
+
+  it('contains no 8-word run of the book chapters the worlds cover (checked by digest)', () => {
+    // Every string in the content, plus call-template source and sample calls.
+    const strings = []
+    const walk = (v) => {
+      if (typeof v === 'string') strings.push(v)
+      else if (typeof v === 'function') strings.push(v.toString())
+      else if (Array.isArray(v)) v.forEach(walk)
+      else if (v && typeof v === 'object') Object.values(v).forEach(walk)
+    }
+    walk({ WORLDS, LEVELS, BOSSES, samples: LEVELS.flatMap((l) => l.calls.map((t) => makeCall(t, 0))), FITNESS_PRESETS, BUILD_PARTS, THRESHOLDS_NOTE })
+    expect(strings.length).toBeGreaterThan(500)
+    expect(BOOK_FILES.length).toBeGreaterThan(0)
+    const digests = new Set(BOOK_FILES.flatMap((file) => file.digests))
+    expect(digests.size).toBeGreaterThan(1000)
+    const hits = strings.flatMap((text) => bookRunsIn(text, digests))
+    expect(hits).toEqual([])
+  })
+
+  it('the book guard finds a planted run however it is cased or punctuated', () => {
+    const run = 'the quick brown fox jumps over the lazy'
+    const digests = new Set([runDigest(run.split(' '))])
+    expect(bookWords('The Quick—brown “fox” jumps, over: the LAZY dog')).toHaveLength(RUN + 1)
+    expect(bookRunsIn('Then The Quick—brown “fox” jumps, over: the LAZY dog.', digests)).toEqual([run])
+    expect(bookRunsIn('the quick brown fox jumps over a lazy dog', digests)).toEqual([])
   })
 
   it('the ID guard finds a blocked 8-character token', () => {

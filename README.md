@@ -92,7 +92,8 @@ npm run e2e
 2. Register it in `src/content/worlds/index.js`: import it and add it to `LEVELS` in play order.
 3. If it is the first chapter of a new world, set that world to `available: true`, write its boss file (see `1/boss.js`) and add it to `BOSSES`.
 4. Update the lists of levels and open worlds that `src/content/content.test.js` expects. Tests elsewhere that expect a world to say "Coming soon" need the same change.
-5. Run `npx vitest run src/content`.
+5. For a new world, make its book digest file from your own copy of the book (it stays outside the repo): `node scripts/book-digests.mjs <book.pdf> <first page> <last page> src/content/book/world<world>.json "World <world>"`, with the PDF pages of that world's chapters. It needs `pdftotext` (poppler-utils) and writes only truncated SHA-256 digests of the book's 8-word runs, never its text. World 1's file covers PDF pages 21 to 36.
+6. Run `npx vitest run src/content`. It fails if any 8 words in a row of the content match the book.
 
 The validator in `src/content/validate.js` checks that:
 
@@ -107,7 +108,7 @@ Write notes and questions in your own words, and check the page number you cite 
 
 ## The book
 
-*Finding Alphas* is cited by chapter and page only. The book and its text are not included.
+*Finding Alphas* is cited by chapter and page only. The book and its text are not included: `src/content/book/` holds only digests of its 8-word runs, for the content test.
 
 ## License
 
