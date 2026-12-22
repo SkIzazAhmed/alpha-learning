@@ -109,8 +109,10 @@ const withAttempt = (state, info, attempt) => {
 }
 
 // An unfinished attempt is void when its draw names a question the bank no longer has,
-// or an option order that no longer fits its question (content changed in a new release).
+// or an option order that no longer fits its question (content changed in a new release),
+// or holds no questions or one question twice (hand-edited storage).
 function attemptFits(bank, attempt) {
+  if (!attempt.draw.length || new Set(attempt.draw.map((d) => d.id)).size !== attempt.draw.length) return false
   return attempt.draw.every((d) => {
     const q = bank.find((x) => x.id === d.id)
     if (!q) return false
@@ -119,26 +121,50 @@ function attemptFits(bank, attempt) {
   })
 }
 
-function dropStaleIn(records, bankOf) {
+// The attempt with only answers that are options of their question, and only crossed-out
+// options that are wrong ones (hand-edited storage); the same attempt when all fit.
+function repairAttempt(bank, attempt) {
+  const byId = new Map(bank.map((q) => [q.id, q]))
+  const isOption = (id, i) => byId.has(id) && Number.isInteger(i) && i >= 0 && i < byId.get(id).options.length
+  const answers = Object.entries(attempt.answers).filter(([id, i]) => isOption(id, i))
+  const hint = attempt.hint
+  const crossed = hint ? hint.crossed.filter((i) => isOption(hint.questionId, i) && i !== byId.get(hint.questionId).answer) : []
+  const answersFit = answers.length === Object.keys(attempt.answers).length
+  if (answersFit && (!hint || crossed.length === hint.crossed.length)) return attempt
+  const out = { ...attempt, answers: Object.fromEntries(answers) }
+  if (hint) out.hint = { ...hint, crossed }
+  return out
+}
+
+// Checks every unfinished attempt in records against its bank: void ones are dropped, the
+// rest repaired.
+function checkAttempts(records, bankOf) {
   let out = records
   for (const [key, record] of Object.entries(records)) {
     const bank = bankOf(key)
     if (!bank) continue
-    const stale = Object.keys(record.attempts).filter((n) => !record.attempts[n].finished && !attemptFits(bank, record.attempts[n]))
-    if (!stale.length) continue
-    const attempts = { ...record.attempts }
-    for (const n of stale) delete attempts[n]
-    out = { ...out, [key]: { ...record, attempts } }
+    let attempts = record.attempts
+    for (const [n, attempt] of Object.entries(record.attempts)) {
+      if (attempt.finished) continue
+      const fixed = attemptFits(bank, attempt) ? repairAttempt(bank, attempt) : null
+      if (fixed === attempt) continue
+      if (attempts === record.attempts) attempts = { ...record.attempts }
+      if (fixed) attempts[n] = fixed
+      else delete attempts[n]
+    }
+    if (attempts !== record.attempts) out = { ...out, [key]: { ...record, attempts } }
   }
   return out
 }
 
 // Drops void unfinished attempts so the player draws fresh questions (free: the fee for that
-// attempt number, if any, was already charged). Returns the same state when nothing is void.
+// attempt number, if any, was already charged); repairs the rest. Returns the same state when
+// nothing changes.
 function dropStaleAttempts(state) {
-  const tests = dropStaleIn(state.tests, (key) => levelById(key)?.bank)
-  const bosses = dropStaleIn(state.bosses, (key) => bossByWorld(Number(key))?.bank)
-  return tests === state.tests && bosses === state.bosses ? state : { ...state, tests, bosses }
+  const tests = checkAttempts(state.tests, (key) => levelById(key)?.bank)
+  const bosses = checkAttempts(state.bosses, (key) => bossByWorld(Number(key))?.bank)
+  if (tests === state.tests && bosses === state.bosses) return state
+  return { ...state, tests, bosses }
 }
 
 // ---- the store ----
@@ -177,7 +203,10 @@ export function createStore(storage = defaultStorage(), { now = () => Date.now()
   // step returns [nextState, result]; returning the state it was given changes nothing.
   function run(step) {
     const disk = read()
-    const base = dropStaleAttempts(disk ? merge(disk, state) : state)
+    // Each copy is checked before merging, so a stale copy's void attempt cannot win over a
+    // fresh one drawn under the same number in another tab.
+    const mine = dropStaleAttempts(state)
+    const base = disk ? dropStaleAttempts(merge(disk, mine)) : mine
     const [next, result] = step(base)
     if (next !== base) write(next)
     return result

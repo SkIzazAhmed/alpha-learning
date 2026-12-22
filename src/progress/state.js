@@ -1,6 +1,7 @@
 // The saved AlphaLearn state: its default shape, cleaning what was read from storage,
 // and merging two copies (two tabs) so nothing is lost or counted twice.
 import { mergeLedgers } from '@/game/ledger.js'
+import { addDays } from '@/game/days.js'
 
 export const STORAGE_KEY = 'alphaLearn.v1'
 export const VERSION = 1
@@ -32,7 +33,8 @@ export const defaultState = ({ theme = 'notebook', looks = { notebook: true }, s
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 const obj = (v) => (isObject(v) ? v : {})
-const dayOrNull = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
+// A real calendar day 'YYYY-MM-DD' (so not 2026-02-31 or 0000-00-00), else null.
+const dayOrNull = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && addDays(v, 0) === v ? v : null)
 const isEntry = (e) => isObject(e) && typeof e.id === 'string' && Number.isFinite(e.amount) && Number.isFinite(e.seq)
 
 // ---- cleaning what was read: anything malformed is dropped, never trusted ----
@@ -62,20 +64,25 @@ function cleanCall(c) {
 }
 
 const isDrawEntry = (d) => isObject(d) && typeof d.id === 'string' && Array.isArray(d.order) && d.order.every(isInt)
+// A draw the players can show: at least one question, each drawn once.
+const isDraw = (v) => Array.isArray(v) && v.length > 0 && v.every(isDrawEntry) && new Set(v.map((d) => d.id)).size === v.length
 
 function cleanAttempt(a, key) {
   if (!isObject(a) || a.n !== Number(key) || !isInt(a.n) || a.n < 1) return undefined
-  if (typeof a.seed !== 'string' || !isNum(a.createdAt) || !Array.isArray(a.draw) || !a.draw.every(isDrawEntry)) return undefined
+  if (typeof a.seed !== 'string' || !isNum(a.createdAt) || !isDraw(a.draw)) return undefined
+  const drawn = new Set(a.draw.map((d) => d.id))
+  const inDraw = (fix) => (x, id) => (drawn.has(id) ? fix(x) : undefined)
   const out = {
     n: a.n,
     seed: a.seed,
     createdAt: a.createdAt,
     draw: a.draw.map((d) => ({ id: d.id, order: [...d.order] })),
-    answers: cleanMap(a.answers, (x) => (isInt(x) ? x : undefined)),
-    startedAt: cleanMap(a.startedAt, (x) => (isNum(x) ? x : undefined)),
+    answers: cleanMap(a.answers, inDraw((x) => (isInt(x) ? x : undefined))),
+    startedAt: cleanMap(a.startedAt, inDraw((x) => (isNum(x) ? x : undefined))),
   }
-  if (isObject(a.hint) && typeof a.hint.questionId === 'string' && Array.isArray(a.hint.crossed) && a.hint.crossed.every(isInt)) {
-    out.hint = { questionId: a.hint.questionId, crossed: [...a.hint.crossed] }
+  const h = a.hint
+  if (isObject(h) && drawn.has(h.questionId) && Array.isArray(h.crossed) && h.crossed.every(isInt)) {
+    out.hint = { questionId: h.questionId, crossed: [...new Set(h.crossed)].sort((x, y) => x - y) }
   }
   if (a.finished !== undefined) {
     const f = a.finished
@@ -98,7 +105,7 @@ function cleanPlayed(v) {
   const out = {}
   for (const [day, x] of Object.entries(obj(v))) {
     if (!dayOrNull(day) || !isObject(x)) continue
-    out[day] = { lessons: Array.isArray(x.lessons) ? x.lessons.filter((id) => typeof id === 'string') : [] }
+    out[day] = { lessons: Array.isArray(x.lessons) ? [...new Set(x.lessons.filter((id) => typeof id === 'string'))] : [] }
   }
   return out
 }
@@ -124,7 +131,8 @@ export function parseSaved(raw) {
     calls: cleanMap(data.calls, cleanCall),
     tests: cleanMap(data.tests, cleanRecord),
     bosses: cleanMap(data.bosses, cleanRecord),
-    ledger: Array.isArray(data.ledger) ? data.ledger.filter(isEntry) : [],
+    // One entry per id (the first kept), in ledger order.
+    ledger: Array.isArray(data.ledger) ? mergeLedgers(data.ledger.filter(isEntry), []) : [],
     days: {
       firstDay: dayOrNull(days.firstDay),
       lastPlayed: dayOrNull(days.lastPlayed),

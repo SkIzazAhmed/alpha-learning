@@ -76,16 +76,20 @@ function openedBy(kind, id, state) {
   return lines.join(' ')
 }
 
-function Pips({ draw, answers, bank }) {
-  const answered = draw.filter((d) => answers[d.id] !== undefined)
-  const right = answered.filter((d) => answers[d.id] === bank.find((q) => q.id === d.id)?.answer).length
+// The saved answer to a drawn question, or undefined when there is none that is one of its options.
+const answerOf = (attempt, d) => (d.order.includes(attempt.answers[d.id]) ? attempt.answers[d.id] : undefined)
+
+function Pips({ attempt, bank }) {
+  const { draw } = attempt
+  const answered = draw.filter((d) => answerOf(attempt, d) !== undefined)
+  const right = answered.filter((d) => answerOf(attempt, d) === bank.find((q) => q.id === d.id)?.answer).length
   return (
     <div role="img" aria-label={`${right} right out of ${answered.length} answered`} className="flex gap-1.5">
-      {draw.map((d) => {
-        const a = answers[d.id]
+      {draw.map((d, i) => {
+        const a = answerOf(attempt, d)
         const ok = a !== undefined && a === bank.find((q) => q.id === d.id)?.answer
         const colour = a === undefined ? 'bg-muted' : ok ? 'bg-primary' : 'bg-[color:var(--bad,#b3202a)]'
-        return <span key={d.id} className={`h-3 flex-1 rounded-full ${colour}`} />
+        return <span key={i} className={`h-3 flex-1 rounded-full ${colour}`} />
       })}
     </div>
   )
@@ -95,11 +99,13 @@ function Pips({ draw, answers, bank }) {
 function Question({ kind, id, attempt, k, question, onNext, announce, headingRef }) {
   const { state, store } = useStore()
   const entry = attempt.draw[k]
-  const choice = attempt.answers[question.id]
+  const choice = answerOf(attempt, entry)
   const answered = choice !== undefined
   const seconds = useClock(attempt.startedAt[question.id], store.now)
   const nudge = !answered && seconds >= NUDGE_AT
-  const crossed = attempt.hint?.questionId === question.id ? attempt.hint.crossed : []
+  // The right option is never shown crossed out, whatever was saved.
+  const crossed = attempt.hint?.questionId === question.id ? attempt.hint.crossed.filter((i) => i !== question.answer) : []
+  const options = [...new Set(entry.order)]
   const held = inventory(state).hints
   const canHint = !answered && !attempt.hint && held > 0 && question.options.length > 2
   const info = lessonInfo(question.lesson)
@@ -135,7 +141,7 @@ function Question({ kind, id, attempt, k, question, onNext, announce, headingRef
         </span>
       </div>
       <h1 ref={headingRef} tabIndex={-1} className="text-xl font-extrabold leading-snug">{question.q}</h1>
-      {entry.order.map((original) => {
+      {options.map((original) => {
         const isCrossed = crossed.includes(original)
         const isPick = answered && original === choice
         const isRight = answered && original === question.answer
@@ -195,9 +201,10 @@ function nudgeText({ lesson, level, number }, kind) {
 
 function Asking({ kind, id, info, attempt, onFinish, announce, headingRef }) {
   const { store } = useStore()
-  const firstOpen = attempt.draw.findIndex((d) => attempt.answers[d.id] === undefined)
+  const firstOpen = attempt.draw.findIndex((d) => answerOf(attempt, d) === undefined)
   const [k, setK] = useState(firstOpen < 0 ? attempt.draw.length - 1 : firstOpen)
-  const question = info.bank.find((q) => q.id === attempt.draw[k].id)
+  // No question for an empty draw (k is -1) or one the bank no longer has.
+  const question = attempt.draw[k] && info.bank.find((q) => q.id === attempt.draw[k].id)
   const shown = useRef(k)
 
   useEffect(() => {
@@ -213,7 +220,7 @@ function Asking({ kind, id, info, attempt, onFinish, announce, headingRef }) {
 
   return (
     <>
-      <Pips draw={attempt.draw} answers={attempt.answers} bank={info.bank} />
+      <Pips attempt={attempt} bank={info.bank} />
       {!question && (
         // The store voids such an attempt on its next action, so this draws fresh questions, free.
         <div className="flex flex-col gap-3">

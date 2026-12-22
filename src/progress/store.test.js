@@ -470,6 +470,22 @@ describe('level tests and boss', () => {
     expect(createStore(storage).get().tests[L1].attempts[1]).toBeUndefined()
   })
 
+  it('on load, drops answers that are not options of their question, and crossed-out options that are not wrong ones', () => {
+    const storage = memoryStorage()
+    const s0 = createStore(storage)
+    finishLessons(s0, L1)
+    const bank = levelById(L1).bank
+    const draw = bank.slice(0, 5).map((q) => ({ id: q.id, order: q.options.map((_, i) => i) }))
+    const [q0, q1, q2] = bank
+    const wrong = q0.options.map((_, i) => i).find((i) => i !== q0.answer)
+    const answers = { [q1.id]: 99, [q2.id]: q2.answer }
+    const hint = { questionId: q0.id, crossed: [q0.answer, wrong, 42] }
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...s0.get(), tests: { [L1]: { attempts: { 1: { n: 1, seed: 'x', createdAt: 1, draw, answers, startedAt: {}, hint } }, passed: false, best: 0 } } }))
+    const a = createStore(storage).get().tests[L1].attempts[1]
+    expect(a.answers).toEqual({ [q2.id]: q2.answer })
+    expect(a.hint).toEqual({ questionId: q0.id, crossed: [wrong] })
+  })
+
   it('a dropped retake is not charged twice when it is drawn again', () => {
     const storage = staleAttemptStorage({ n: 2, ledger: [{ id: `retake:${L1}:2`, kind: 'retake', amount: -1000, seq: 99 }] })
     const s = createStore(storage)

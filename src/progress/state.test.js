@@ -114,8 +114,7 @@ describe('parseSaved', () => {
     expect(Object.keys(p.tests['w1-ch1'].attempts)).toEqual(['1'])
     expect(p.tests['w1-ch1']).toMatchObject({ passed: false, best: 0 })
     expect(p.tests['w1-ch3']).toEqual({ attempts: {}, passed: true, best: 5 })
-    expect(p.bosses[1].attempts[1]).toMatchObject({ answers: {}, startedAt: {} })
-    expect(p.bosses[1].attempts[1].hint).toBeUndefined()
+    expect(p.bosses[1].attempts).toEqual({}) // an attempt with no questions is dropped
     expect(p.days.played).toEqual({ '2026-12-01': { lessons: ['w1-ch1-l1'] }, '2026-12-03': { lessons: [] } })
     expect(p.notices).toEqual([{ id: 'm', text: 'ok', dismissed: true }])
   })
@@ -135,6 +134,42 @@ describe('parseSaved', () => {
       s.viewCall('w1-ch1', 1)
       merge(parseSaved(JSON.stringify(corrupt())), s.get())
     }).not.toThrow()
+  })
+
+  it('drops attempts with no questions or a question drawn twice', () => {
+    const draw = [{ id: 'a', order: [0, 1] }, { id: 'b', order: [1, 0] }]
+    const a = (n, over) => ({ n, seed: 's', createdAt: n, draw, answers: {}, startedAt: {}, ...over })
+    const p = parseSaved(JSON.stringify({
+      ...defaultState(),
+      tests: { L: { attempts: { 1: a(1, { draw: [] }), 2: a(2, { draw: [draw[0], draw[0]] }), 3: a(3, { draw: [], finished: { score: 0, passed: false, at: 1 } }), 4: a(4) }, passed: false, best: 0 } },
+    }))
+    expect(Object.keys(p.tests.L.attempts)).toEqual(['4'])
+  })
+
+  it('keeps only answers, start times and a hint for questions in the draw', () => {
+    const draw = [{ id: 'a', order: [0, 1, 2] }, { id: 'b', order: [2, 1, 0] }]
+    const p = parseSaved(JSON.stringify({
+      ...defaultState(),
+      tests: { L: { attempts: { 1: { n: 1, seed: 's', createdAt: 1, draw, answers: { a: 1, z: 0 }, startedAt: { b: 5, z: 6 }, hint: { questionId: 'z', crossed: [0] } }, 2: { n: 2, seed: 's', createdAt: 2, draw, answers: {}, startedAt: {}, hint: { questionId: 'a', crossed: [2, 2, 0] } } }, passed: false, best: 0 } },
+    }))
+    expect(p.tests.L.attempts[1]).toMatchObject({ answers: { a: 1 }, startedAt: { b: 5 } })
+    expect(p.tests.L.attempts[1].hint).toBeUndefined()
+    expect(p.tests.L.attempts[2].hint).toEqual({ questionId: 'a', crossed: [0, 2] })
+  })
+
+  it('keeps one ledger entry per id', () => {
+    const p = parseSaved(JSON.stringify({ ...defaultState(), ledger: [entry('buy:hint:1', -15000, 1), entry('buy:hint:1', -15000, 1), entry('lesson:x', 1000, 0), entry('lesson:x', 9000, 5)] }))
+    expect(p.ledger).toEqual([entry('lesson:x', 1000, 0), entry('buy:hint:1', -15000, 1)])
+  })
+
+  it('keeps only real calendar days as day keys', () => {
+    const bad = ['0000-00-00', '2026-13-45', '2026-02-31', '9999-99-99', '2026-12-1', 20261201, '2026-12-01T00:00']
+    const p = parseSaved(JSON.stringify({
+      ...defaultState(),
+      days: { firstDay: bad[0], lastPlayed: bad[1], settledThrough: bad[2], coveredThrough: bad[3], streak: 2, played: Object.fromEntries([...bad.map((d) => [d, { lessons: ['x'] }]), ['2028-02-29', { lessons: ['y', 'y'] }]]) },
+    }))
+    expect(p.days).toEqual({ firstDay: null, lastPlayed: null, settledThrough: null, coveredThrough: null, streak: 2, played: { '2028-02-29': { lessons: ['y'] } } })
+    expect(parseSaved(JSON.stringify({ ...defaultState(), days: { ...defaultState().days, firstDay: '2026-12-01' } })).days.firstDay).toBe('2026-12-01')
   })
 
   it('returns null for junk, other versions and non-objects', () => {
