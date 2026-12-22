@@ -6,8 +6,14 @@ import { makeCall } from '../game/calls.js'
 import { FITNESS_PRESETS, BUILD_PARTS, THRESHOLDS_NOTE } from './labs.js'
 import { bookRunsIn, bookWords, runDigest, RUN } from './bookGuard.js'
 
-// One digest file per world's chapters (src/content/book/world<n>.json), made by scripts/book-digests.mjs.
+// One digest file per world's chapters (src/content/book/world<n>.json), made locally by
+// scripts/book-digests.mjs and kept out of the repo (.gitignore): overlapping digests could
+// help rebuild the book's text. Without them the book check is skipped, not failed.
 const BOOK_FILES = Object.values(import.meta.glob('./book/*.json', { eager: true, import: 'default' }))
+const NO_BOOK_DIGESTS = BOOK_FILES.length === 0
+if (NO_BOOK_DIGESTS) {
+  console.warn('Book check skipped: no digest files in src/content/book/. Make them with scripts/book-digests.mjs (see the README, "Add a chapter").')
+}
 
 const PERSONAL_ID_DIGESTS = [
   '7ba8e58935e1b3b2abf0c11851b0f370213bd5a42a3bb797b3e720bd0c4c8ca9',
@@ -458,7 +464,7 @@ describe('content', () => {
     expect(findBlocked(text, PERSONAL_ID_DIGESTS)).toEqual([])
   })
 
-  it('contains no 8-word run of the book chapters the worlds cover (checked by digest)', () => {
+  it.skipIf(NO_BOOK_DIGESTS)('contains no 8-word run of the book chapters the worlds cover (checked by digest; skipped without the local digest files)', () => {
     // Every string in the content, plus call-template source and sample calls.
     const strings = []
     const walk = (v) => {
@@ -469,7 +475,6 @@ describe('content', () => {
     }
     walk({ WORLDS, LEVELS, BOSSES, samples: LEVELS.flatMap((l) => l.calls.map((t) => makeCall(t, 0))), FITNESS_PRESETS, BUILD_PARTS, THRESHOLDS_NOTE })
     expect(strings.length).toBeGreaterThan(500)
-    expect(BOOK_FILES.length).toBeGreaterThan(0)
     const digests = new Set(BOOK_FILES.flatMap((file) => file.digests))
     expect(digests.size).toBeGreaterThan(1000)
     const hits = strings.flatMap((text) => bookRunsIn(text, digests))
