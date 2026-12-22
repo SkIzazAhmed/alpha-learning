@@ -1,6 +1,6 @@
 // Read-only views of the saved state. Inventory is derived from the ledger, never stored.
 import { fundOf, has } from '@/game/ledger.js'
-import { payout } from '@/game/money.js'
+import { payout, MAX_FREEZES } from '@/game/money.js'
 import { canEarn, levelPartsOpen } from '@/game/unlock.js'
 import { LEVELS, levelById, unlockWorlds } from '@/content/worlds/index.js'
 
@@ -22,10 +22,12 @@ export function view(state) {
 
 const count = (ledger, prefix) => ledger.filter((entry) => entry.id.startsWith(prefix)).length
 
-// Freezes and hints held: bought minus used (a hint spent on a voided test attempt is refunded).
+// Freezes and hints held: bought minus used (a hint spent on a voided test attempt is refunded,
+// as is a freeze used on a day another device played). Two devices can each buy up to the limit,
+// so freezes held are capped.
 export function inventory(state) {
   return {
-    freezes: count(state.ledger, 'buy:freeze:') - count(state.ledger, 'use:freeze:'),
+    freezes: Math.min(MAX_FREEZES, count(state.ledger, 'buy:freeze:') - count(state.ledger, 'use:freeze:') + count(state.ledger, 'refund:freeze:')),
     hints: count(state.ledger, 'buy:hint:') + count(state.ledger, 'refund:hint:') - count(state.ledger, 'use:hint:'),
   }
 }
