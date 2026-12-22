@@ -25,7 +25,7 @@ export default function PickerTile({ selected }) {
         outlineOffset: -1,
       }}
     >
-      <span style={{ display: 'block', background: '#d62839', color: '#ffffff', padding: '10px 38px 10px 10px', font: "900 18px Rubik, system-ui, sans-serif", whiteSpace: 'nowrap' }}>Alpha Lab</span>
+      <span style={{ display: 'block', background: '#d62839', color: '#ffffff', padding: '10px 38px 10px 10px', font: "900 18px Rubik, system-ui, sans-serif", whiteSpace: 'nowrap' }}>AlphaLearn</span>
       <span aria-hidden="true" style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', padding: '12px 10px' }}>
         <span style={sticker('#3fa7f5', -5)} />
         <span style={sticker('#ff5a36', 4)} />

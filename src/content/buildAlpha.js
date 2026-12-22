@@ -1,4 +1,4 @@
-// Parts for the "Start here" station. Each `code` is a template where the
+// Parts for the build-an-alpha lab. Each `code` is a template where the
 // lone token `x` stands for whatever the previous step produced.
 
 export const BUILD_PARTS = {

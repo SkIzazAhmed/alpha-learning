@@ -1,36 +1,35 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { ProgressProvider, useProgress } from '@/progress/ProgressProvider.jsx'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { StoreProvider } from '@/progress/StoreProvider.jsx'
 import { ThemeProvider } from '@/themes/ThemeProvider.jsx'
-import { getTheme } from '@/themes/index.js'
-import PickLook from '@/routes/PickLook.jsx'
 import Home from '@/routes/Home.jsx'
-import Station from '@/routes/Station.jsx'
+import World from '@/routes/World.jsx'
+import Level from '@/routes/Level.jsx'
+import Lesson from '@/routes/Lesson.jsx'
+import Call from '@/routes/Call.jsx'
+import Test from '@/routes/Test.jsx'
+import Boss from '@/routes/Boss.jsx'
+import Shop from '@/routes/Shop.jsx'
 import Settings from '@/routes/Settings.jsx'
 import RouteChange from '@/routes/RouteChange.jsx'
 
-function LookGate({ children }) {
-  const { state } = useProgress()
-  const location = useLocation()
-  if (!getTheme(state.theme)) {
-    const from = location.pathname + location.search + location.hash
-    return <Navigate to="/pick-a-look" replace state={{ from }} />
-  }
-  return children
-}
-
-export default function App({ storage }) {
+export default function App({ storage, now }) {
   return (
-    <ProgressProvider storage={storage}>
+    <StoreProvider storage={storage} now={now}>
       <ThemeProvider>
         <RouteChange />
         <Routes>
-          <Route path="/pick-a-look" element={<PickLook />} />
-          <Route path="/" element={<LookGate><Home /></LookGate>} />
-          <Route path="/station/:id" element={<LookGate><Station /></LookGate>} />
-          <Route path="/settings" element={<LookGate><Settings /></LookGate>} />
+          <Route path="/" element={<Home />} />
+          <Route path="/world/:id" element={<World />} />
+          <Route path="/world/:id/boss" element={<Boss />} />
+          <Route path="/level/:id" element={<Level />} />
+          <Route path="/level/:id/test" element={<Test />} />
+          <Route path="/level/:id/call/:n" element={<Call />} />
+          <Route path="/lesson/:id" element={<Lesson />} />
+          <Route path="/shop" element={<Shop />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ThemeProvider>
-    </ProgressProvider>
+    </StoreProvider>
   )
 }

@@ -317,106 +317,14 @@ html[data-look='market'] .mk-next:hover {
   background: #3a3032;
 }
 
-/* ---------- Shared station markup (src/station) ---------- */
-html[data-look='market'] .station-challenge {
-  background: var(--claret);
-  color: #ffffff;
-  padding: 14px 16px;
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 1.35;
-}
-html[data-look='market'] .station-challenge h2 {
-  margin: 0 0 4px;
-  font-size: 13px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #ffffff;
-}
-html[data-look='market'] .station-challenge p {
-  margin: 0;
-}
-html[data-look='market'] .station-challenge p:last-child {
-  margin-top: 6px;
-  font-size: 14px;
-  font-weight: 600;
-}
 
-html[data-look='market'] .station-quiz {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-html[data-look='market'] .station-quiz h2 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 900;
-}
-html[data-look='market'] .station-question {
-  min-width: 0;
-}
-html[data-look='market'] .station-question legend {
-  padding: 0;
-  margin-bottom: 8px;
-  font-size: 16px;
-  font-weight: 600;
-}
-html[data-look='market'] .station-question button {
-  display: block;
-  width: 100%;
-  min-height: 50px;
-  margin: 0 0 8px;
-  padding: 10px 14px;
-  border: 1.5px solid #a07c64;
-  border-radius: 0;
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 16px;
-  text-align: left;
-  cursor: pointer;
-}
-html[data-look='market'] .station-question button:hover:not(:disabled) {
-  border-color: var(--ink);
-  background: #ffffff;
-}
-html[data-look='market'] .station-question button:disabled {
-  cursor: default;
-}
 /* Selected: heavy ink border, bold text and a leading mark, never colour alone. */
-html[data-look='market'] .station-question button[aria-pressed='true'] {
-  border: 2px solid var(--ink);
-  background: #ffffff;
-  font-weight: 800;
-}
-html[data-look='market'] .station-question button[aria-pressed='true']::before {
-  content: '\2022\00a0';
-}
 /* Right answer (locked after a right pick): teal fill. Wrong pick (still open): claret outline. */
-html[data-look='market'] .station-question button[aria-pressed='true']:disabled {
-  border-color: var(--teal);
-  background: var(--teal);
-  color: #ffffff;
-}
-html[data-look='market'] .station-question button[aria-pressed='true']:disabled::before {
-  content: '\2713\00a0';
-}
-html[data-look='market'] .station-question button[aria-pressed='true']:not(:disabled) {
-  border: 2px solid var(--claret);
-  background: var(--bad-bg);
-  color: var(--claret);
-}
-html[data-look='market'] .station-question button[aria-pressed='true']:not(:disabled)::before {
-  content: '\2715\00a0';
-}
-html[data-look='market'] .station-question p[role='status'] {
-  margin: 4px 0 0;
-  font-size: 16px;
-  line-height: 1.5;
-}
-html[data-look='market'] .station-question p[role='status']:empty {
-  display: none;
+
+/* ---------- Player pages ---------- */
+html[data-look='market'] .mk-play {
+  box-sizing: border-box;
+  min-height: 100vh;
 }
 
 @media (prefers-reduced-motion: reduce) {

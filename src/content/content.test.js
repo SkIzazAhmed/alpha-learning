@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { validateLevel, validateBoss } from './validate.js'
 import { WORLDS, LEVELS, BOSSES, levelById, worldById, bossByWorld, unlockWorlds } from './worlds/index.js'
 import { makeCall } from '../game/calls.js'
+import { FITNESS_PRESETS, BUILD_PARTS, THRESHOLDS_NOTE } from './labs.js'
 
 const PERSONAL_ID_DIGESTS = [
   '7ba8e58935e1b3b2abf0c11851b0f370213bd5a42a3bb797b3e720bd0c4c8ca9',
@@ -449,7 +450,7 @@ describe('content', () => {
     // Function bodies (call templates) are included as source text, plus sample calls.
     const asText = (_, v) => (typeof v === 'function' ? v.toString() : v)
     const samples = LEVELS.flatMap((l) => l.calls.map((t) => makeCall(t, 0)))
-    const text = JSON.stringify({ WORLDS, LEVELS, BOSSES, samples }, asText)
+    const text = JSON.stringify({ WORLDS, LEVELS, BOSSES, samples, FITNESS_PRESETS, BUILD_PARTS, THRESHOLDS_NOTE }, asText)
     expect(findBlocked(text, PERSONAL_ID_DIGESTS)).toEqual([])
   })
 

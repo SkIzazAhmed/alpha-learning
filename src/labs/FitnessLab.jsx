@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { fitness, checks } from '@/sim/fitness'
-import { FITNESS_PRESETS, THRESHOLDS_NOTE } from '@/content/stations'
+import { FITNESS_PRESETS, THRESHOLDS_NOTE } from '@/content/labs.js'
 import { LabSlider, MadeUpNote } from './parts.jsx'
 
 const CHALLENGE = FITNESS_PRESETS.find((p) => p.challenge)

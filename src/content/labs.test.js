@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
-import { STATIONS, stationById, TOTAL_XP, FITNESS_PRESETS, BUILD_PARTS, THRESHOLDS_NOTE, assemble } from '@/content/stations'
+import { FITNESS_PRESETS, BUILD_PARTS, THRESHOLDS_NOTE, assemble } from '@/content/labs.js'
 
 const PERSONAL_ID_DIGESTS = [
   '7ba8e58935e1b3b2abf0c11851b0f370213bd5a42a3bb797b3e720bd0c4c8ca9',
@@ -19,40 +19,7 @@ function findBlocked(text, digests) {
   return hits
 }
 
-describe('stations', () => {
-  it('has six stations in order', () => {
-    expect(STATIONS.map((s) => s.id)).toEqual(['start', 'metrics', 'turnover', 'overfitting', 'drawdowns', 'diversity'])
-    expect(STATIONS.map((s) => s.name)).toEqual(['Start here', 'Metrics', 'Turnover', 'Overfitting', 'Drawdowns', 'Diversity'])
-  })
-  it('has well-formed quizzes', () => {
-    for (const s of STATIONS) {
-      expect(s.idea.length).toBeGreaterThan(0)
-      expect(s.challenge.xp).toBe(20)
-      expect(s.challenge.text.length).toBeGreaterThan(0)
-      expect(s.quiz).toHaveLength(3)
-      for (const q of s.quiz) {
-        expect(q.q.length).toBeGreaterThan(0)
-        expect(q.options.length).toBeGreaterThanOrEqual(2)
-        expect(q.options.length).toBeLessThanOrEqual(4)
-        expect(Number.isInteger(q.answer)).toBe(true)
-        expect(q.answer).toBeGreaterThanOrEqual(0)
-        expect(q.answer).toBeLessThan(q.options.length)
-        expect(q.why.length).toBeGreaterThan(0)
-      }
-    }
-  })
-  it('totals 300 XP', () => {
-    expect(TOTAL_XP).toBe(300)
-    expect(STATIONS.length * (20 + 3 * 10)).toBe(TOTAL_XP)
-  })
-  it('looks stations up by id', () => {
-    expect(stationById('nope')).toBeUndefined()
-    expect(stationById('turnover').name).toBe('Turnover')
-  })
-  it('cites chapter and page', () => {
-    const refs = Object.fromEntries(STATIONS.map((s) => [s.id, `${s.book.chapter}/${s.book.page}`]))
-    expect(refs).toEqual({ metrics: '30/187', turnover: '9/51', overfitting: '10/55', drawdowns: '13/71', diversity: '15/85', start: '1/3' })
-  })
+describe('lab data', () => {
   it('has the three fitness presets', () => {
     expect(FITNESS_PRESETS).toEqual([
       { label: 'Failing alpha (challenge)', sharpe: 1.8, returns: 5, turnover: 40, challenge: true },
@@ -67,7 +34,7 @@ describe('stations', () => {
   })
   it('contains no personal alpha IDs', () => {
     // The IDs are stored only as SHA-256 digests so the repo never holds them.
-    const text = JSON.stringify({ STATIONS, FITNESS_PRESETS, BUILD_PARTS, THRESHOLDS_NOTE })
+    const text = JSON.stringify({ FITNESS_PRESETS, BUILD_PARTS, THRESHOLDS_NOTE })
     expect(findBlocked(text, PERSONAL_ID_DIGESTS)).toEqual([])
   })
   it('the ID guard finds a blocked 8-character token', () => {

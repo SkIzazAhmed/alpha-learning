@@ -11,11 +11,12 @@ export const THEMES = [
   { id: 'stickers', name: 'Sticker album', color: '#d62839' },
 ]
 
-export const DEFAULT_THEME_COLOR = '#12142b'
+// The starting look: free, owned by everyone, and used when a saved look is unknown.
+export const DEFAULT_THEME = 'notebook'
 
 const IMPLEMENTATIONS = { scope, notebook, market, stickers }
 
-// Returns {id, name, Home, StationShell, PickerTile, loadFonts} or null for unknown ids.
+// Returns {id, name, color, Home, WorldView, Shell, PickerTile, loadFonts} or null for unknown ids.
 export function getTheme(id) {
   const meta = THEMES.find((t) => t.id === id)
   if (!meta) return null

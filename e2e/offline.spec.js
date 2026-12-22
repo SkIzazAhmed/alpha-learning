@@ -5,7 +5,7 @@ test('a deep link renders offline after the first visit', async ({ page, context
     if (!localStorage.getItem('alphaLearn.v1')) {
       localStorage.setItem(
         'alphaLearn.v1',
-        JSON.stringify({ version: 2, theme: 'scope', awards: {}, answers: {}, solved: {} }),
+        JSON.stringify({ version: 1, theme: 'scope', looks: { notebook: true, scope: true } }),
       )
     }
   })
@@ -20,7 +20,8 @@ test('a deep link renders offline after the first visit', async ({ page, context
     .toBe(true)
 
   await context.setOffline(true)
-  const response = await page.goto('/station/metrics')
+  const response = await page.goto('/level/w1-ch1')
   expect(response?.fromServiceWorker()).toBe(true)
-  await expect(page.getByRole('heading', { name: 'Metrics' }).first()).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Introduction to alpha design' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'scope')
 })

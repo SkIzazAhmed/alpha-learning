@@ -1,13 +1,33 @@
 import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
-import { stationById } from '@/content/stations.js'
+import { LEVELS, levelById, worldById } from '@/content/worlds/index.js'
 
+const APP = 'AlphaLearn'
+const LESSONS = new Map(LEVELS.flatMap((level) => level.lessons.map((lesson) => [lesson.id, lesson])))
+
+// The page title for a path; unknown ids fall back to the app name (they redirect home).
 export function titleFor(pathname) {
-  if (pathname === '/pick-a-look') return 'Pick a look · Alpha Lab'
-  if (pathname === '/settings') return 'Settings · Alpha Lab'
-  const m = pathname.match(/^\/station\/([^/]+)\/?$/)
-  const station = m ? stationById(decodeURIComponent(m[1])) : null
-  return station ? `${station.name} · Alpha Lab` : 'Alpha Lab'
+  const path = pathname.replace(/\/+$/, '') || '/'
+  const parts = path.split('/').slice(1).map(decodeURIComponent)
+  const named = (name) => `${name} · ${APP}`
+  if (path === '/shop') return named('Shop')
+  if (path === '/settings') return named('Settings')
+  const [section, id, sub, n] = parts
+  if (section === 'world') {
+    const world = /^\d+$/.test(id ?? '') ? worldById(Number(id)) : undefined
+    if (world && parts.length === 2) return named(`World ${world.id}: ${world.name}`)
+    if (world && parts.length === 3 && sub === 'boss') return named(`Boss round · World ${world.id}`)
+  }
+  if (section === 'level') {
+    const level = levelById(id)
+    if (level && parts.length === 2) return named(`Chapter ${level.chapter}: ${level.title}`)
+    if (level && parts.length === 3 && sub === 'test') return named(`Level test · Chapter ${level.chapter}`)
+    if (level && parts.length === 4 && sub === 'call' && level.calls[Number(n) - 1]) {
+      return named(`Trade call ${Number(n)} · Chapter ${level.chapter}`)
+    }
+  }
+  if (section === 'lesson' && parts.length === 2 && LESSONS.has(id)) return named(LESSONS.get(id).title)
+  return APP
 }
 
 // Focuses the page's h1, waiting for it if the page is still loading.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { BUILD_PARTS, assemble } from '@/content/stations'
+import { BUILD_PARTS, assemble } from '@/content/labs.js'
 import { MadeUpNote } from './parts.jsx'
 
 const GROUPS = [

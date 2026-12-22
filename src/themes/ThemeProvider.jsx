@@ -1,24 +1,25 @@
 import { useEffect } from 'react'
-import { useProgress } from '@/progress/ProgressProvider.jsx'
-import { DEFAULT_THEME_COLOR, getTheme } from './index.js'
+import { useStore } from '@/progress/StoreProvider.jsx'
+import { DEFAULT_THEME, getTheme } from './index.js'
+
+// The look in use: the saved one, or the notebook when the saved id is unknown.
+const lookOf = (state) => getTheme(state.theme) ?? getTheme(DEFAULT_THEME)
 
 export function ThemeProvider({ children }) {
-  const { state } = useProgress()
-  const theme = getTheme(state.theme)
-  const id = theme ? theme.id : null
+  const { state } = useStore()
+  const theme = lookOf(state)
 
   useEffect(() => {
-    if (id) document.documentElement.dataset.look = id
-    else delete document.documentElement.dataset.look
-    if (id) getTheme(id).loadFonts()
+    document.documentElement.dataset.look = theme.id
+    theme.loadFonts()
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', id ? getTheme(id).color : DEFAULT_THEME_COLOR)
-  }, [id])
+    if (meta) meta.setAttribute('content', theme.color)
+  }, [theme.id])
 
   return children
 }
 
 export function useTheme() {
-  const { state } = useProgress()
-  return getTheme(state.theme)
+  const { state } = useStore()
+  return lookOf(state)
 }

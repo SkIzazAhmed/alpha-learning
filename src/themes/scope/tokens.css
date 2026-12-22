@@ -298,111 +298,14 @@ html[data-look='scope'] .scope-next:hover {
   background: #1c2050;
 }
 
-/* ---------- Shared station markup (src/station) ---------- */
-html[data-look='scope'] .station-challenge {
-  border: 2px solid #f5d90a;
-  border-radius: 10px;
-  padding: 12px 14px;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-html[data-look='scope'] .station-challenge h2 {
-  margin: 0 0 4px;
-  font-family: var(--font-heading);
-  font-size: 16px;
-  font-weight: 700;
-  color: #f5d90a;
-}
-html[data-look='scope'] .station-challenge p {
-  margin: 0;
-}
-html[data-look='scope'] .station-challenge p:last-child {
-  margin-top: 6px;
-  font-family: var(--font-heading);
-  font-size: 15px;
-  color: #f5d90a;
-}
 
-html[data-look='scope'] .station-quiz {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-html[data-look='scope'] .station-quiz h2 {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-size: 22px;
-  font-weight: 700;
-}
-html[data-look='scope'] .station-question {
-  min-width: 0;
-}
-html[data-look='scope'] .station-question legend {
-  padding: 0;
-  margin-bottom: 8px;
-  font-size: 16px;
-  font-weight: 500;
-}
-html[data-look='scope'] .station-question button {
-  display: block;
-  width: 100%;
-  min-height: 50px;
-  margin: 0 0 8px;
-  padding: 10px 14px 10px 14px;
-  border: 1.5px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel-2);
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 16px;
-  text-align: left;
-  cursor: pointer;
-}
-html[data-look='scope'] .station-question button:hover:not(:disabled) {
-  border-color: #a9aedb;
-}
-html[data-look='scope'] .station-question button:disabled {
-  cursor: default;
-  color: #c7cbef;
-}
 /* Selected: thicker cyan border plus a dot, never colour alone. */
-html[data-look='scope'] .station-question button[aria-pressed='true'] {
-  border: 2px solid #22d3ee;
-  font-weight: 600;
-}
-html[data-look='scope'] .station-question button[aria-pressed='true']::before {
-  content: '\2022\00a0';
-}
 /* Right answer (locked after a right pick) and wrong pick (still open). */
-html[data-look='scope'] .station-question button[aria-pressed='true']:disabled {
-  border-color: var(--good);
-  background: #163a33;
-  color: var(--ink);
-}
-html[data-look='scope'] .station-question button[aria-pressed='true']:disabled::before {
-  content: '\2713\00a0';
-  color: var(--good);
-}
-html[data-look='scope'] .station-question button[aria-pressed='true']:not(:disabled) {
-  border-color: var(--bad);
-  background: #3a1a2e;
-}
-html[data-look='scope'] .station-question button[aria-pressed='true']:not(:disabled)::before {
-  content: '\2715\00a0';
-  color: var(--bad);
-}
-html[data-look='scope'] .station-question p[role='status'] {
-  margin: 4px 0 0;
-  font-size: 16px;
-  line-height: 1.5;
-  color: var(--soft);
-}
-html[data-look='scope'] .station-question p[role='status']:empty {
-  display: none;
-}
-html[data-look='scope'] .station-question p[role='status'] strong {
-  color: #fff;
+
+/* ---------- Player pages ---------- */
+html[data-look='scope'] .scope-play {
+  box-sizing: border-box;
+  min-height: 100vh;
 }
 
 @media (prefers-reduced-motion: reduce) {

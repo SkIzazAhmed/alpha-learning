@@ -14,6 +14,11 @@ const memoryStorage = () => {
 }
 
 describe('index.html', () => {
+  it('starts the browser bar in the notebook colour', () => {
+    const doc = new DOMParser().parseFromString(indexHtml, 'text/html')
+    expect(doc.querySelector('meta[name="theme-color"]').getAttribute('content')).toBe('#ffffff')
+  })
+
   it('has a description and Open Graph tags for link previews', () => {
     const doc = new DOMParser().parseFromString(indexHtml, 'text/html')
     const content = (sel) => doc.querySelector(sel)?.getAttribute('content')
@@ -50,12 +55,13 @@ describe('index.html', () => {
 })
 
 describe('App', () => {
-  it('asks for a look when none is saved', () => {
+  it('opens home in the notebook look when nothing is saved', async () => {
     render(
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <App storage={memoryStorage()} />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('heading', { name: 'Pick a look' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'AlphaLearn' })).toBeInTheDocument()
+    expect(document.documentElement.dataset.look).toBe('notebook')
   })
 })

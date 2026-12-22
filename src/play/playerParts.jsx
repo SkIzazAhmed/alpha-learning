@@ -48,6 +48,21 @@ export function partsLockReason(state, levelId) {
   return `Finish this level’s lessons first (${status.lessonsDone} of ${status.lessonsTotal} done).`
 }
 
+// Why a world's boss round is still shut.
+export function bossLockReason(state, worldId) {
+  const levels = LEVELS.filter((l) => l.world === worldId)
+  const passed = levels.filter((l) => state.tests[l.id]?.passed).length
+  return `Pass every level test in World ${worldId} first (${passed} of ${levels.length} passed).`
+}
+
+// The note on a level that cannot earn yet: notes and lessons stay open.
+export function earningLockNote(levelId) {
+  const level = LEVELS.find((l) => l.id === levelId)
+  const previous = LEVELS[LEVELS.indexOf(level) - 1]
+  const after = previous.world === level.world ? previous.title : `the World ${previous.world} boss`
+  return `Notes open · earning opens after ${after}`
+}
+
 const LESSON_INFO = new Map(
   LEVELS.flatMap((level) => level.lessons.map((lesson, i) => [lesson.id, { lesson, level, number: i + 1 }])),
 )

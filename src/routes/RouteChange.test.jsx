@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App'
-import { STORAGE_KEY } from '../progress/progress.js'
+import { STORAGE_KEY } from '../progress/store.js'
 import { titleFor } from './RouteChange.jsx'
 
 function memoryStorage(initial) {
@@ -14,9 +14,7 @@ function memoryStorage(initial) {
     removeItem: (k) => void m.delete(k),
   }
 }
-const saved = { version: 2, theme: 'notebook', awards: {}, answers: {}, solved: {} }
-
-function renderAt(path, storage = memoryStorage(saved)) {
+function renderAt(path, storage = memoryStorage()) {
   return render(
     <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <App storage={storage} />
@@ -33,47 +31,55 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('titleFor', () => {
   it('names each page', () => {
-    expect(titleFor('/')).toBe('Alpha Lab')
-    expect(titleFor('/pick-a-look')).toBe('Pick a look · Alpha Lab')
-    expect(titleFor('/settings')).toBe('Settings · Alpha Lab')
-    expect(titleFor('/station/turnover')).toBe('Turnover · Alpha Lab')
-    expect(titleFor('/station/nope')).toBe('Alpha Lab')
+    expect(titleFor('/')).toBe('AlphaLearn')
+    expect(titleFor('/shop')).toBe('Shop · AlphaLearn')
+    expect(titleFor('/settings')).toBe('Settings · AlphaLearn')
+    expect(titleFor('/world/1')).toBe('World 1: Getting started · AlphaLearn')
+    expect(titleFor('/world/1/boss')).toBe('Boss round · World 1 · AlphaLearn')
+    expect(titleFor('/level/w1-ch1')).toBe('Chapter 1: Introduction to alpha design · AlphaLearn')
+    expect(titleFor('/level/w1-ch1/test')).toBe('Level test · Chapter 1 · AlphaLearn')
+    expect(titleFor('/level/w1-ch1/call/2')).toBe('Trade call 2 · Chapter 1 · AlphaLearn')
+    expect(titleFor('/lesson/w1-ch1-l1')).toBe('What an alpha is · AlphaLearn')
+    expect(titleFor('/level/nope')).toBe('AlphaLearn')
+    expect(titleFor('/lesson/nope')).toBe('AlphaLearn')
+    expect(titleFor('/world/9')).toBe('AlphaLearn')
   })
 })
 
 describe('route changes', () => {
   it('sets the title on first load without moving focus or scroll', async () => {
-    renderAt('/station/metrics')
-    const h1 = await screen.findByRole('heading', { level: 1, name: 'Metrics' })
-    expect(document.title).toBe('Metrics · Alpha Lab')
+    renderAt('/level/w1-ch1')
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Introduction to alpha design' })
+    expect(document.title).toBe('Chapter 1: Introduction to alpha design · AlphaLearn')
     expect(h1).not.toHaveFocus()
     expect(scrollTo).not.toHaveBeenCalled()
   })
 
-  it('does not steal focus when the first load redirects to the picker', () => {
-    renderAt('/', memoryStorage())
-    const h1 = screen.getByRole('heading', { level: 1, name: 'Pick a look' })
-    expect(document.title).toBe('Pick a look · Alpha Lab')
+  it('does not steal focus when the first load redirects home', async () => {
+    renderAt('/nope')
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'AlphaLearn' })
+    expect(document.title).toBe('AlphaLearn')
     expect(h1).not.toHaveFocus()
     expect(scrollTo).not.toHaveBeenCalled()
   })
 
   it('scrolls to the top, focuses the new heading and retitles after a link', async () => {
-    renderAt('/station/start')
-    await screen.findByRole('heading', { level: 1, name: 'Start here' })
-    fireEvent.click(screen.getByRole('link', { name: 'Next: Metrics' }))
-    const h1 = await screen.findByRole('heading', { level: 1, name: 'Metrics' })
+    renderAt('/world/1')
+    await screen.findByRole('heading', { level: 1, name: 'Getting started' })
+    fireEvent.click(screen.getAllByRole('link', { name: /Introduction to alpha design/ })[0])
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Introduction to alpha design' })
     expect(scrollTo).toHaveBeenCalledWith(0, 0)
     await waitFor(() => expect(h1).toHaveFocus())
     expect(h1).toHaveAttribute('tabindex', '-1')
-    expect(document.title).toBe('Metrics · Alpha Lab')
+    expect(document.title).toBe('Chapter 1: Introduction to alpha design · AlphaLearn')
   })
 
   it('focuses a lazily loaded heading once it appears', async () => {
     renderAt('/settings')
+    await screen.findByRole('heading', { level: 1, name: 'Settings' })
     fireEvent.click(screen.getByRole('link', { name: 'Home' }))
-    const h1 = await screen.findByRole('heading', { level: 1, name: 'Alpha Lab' })
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'AlphaLearn' })
     await waitFor(() => expect(h1).toHaveFocus())
-    expect(document.title).toBe('Alpha Lab')
+    expect(document.title).toBe('AlphaLearn')
   })
 })

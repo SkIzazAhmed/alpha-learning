@@ -14,7 +14,7 @@ export default function PickerTile({ selected }) {
         outlineOffset: -1,
       }}
     >
-      <span style={{ display: 'block', font: "900 18px 'Libre Franklin', system-ui, sans-serif", borderBottom: '3px solid #231f20', paddingBottom: 4, whiteSpace: 'nowrap' }}>Alpha Lab</span>
+      <span style={{ display: 'block', font: "900 18px 'Libre Franklin', system-ui, sans-serif", borderBottom: '3px solid #231f20', paddingBottom: 4, whiteSpace: 'nowrap' }}>AlphaLearn</span>
       <svg width="120" height="110" viewBox="0 0 120 110" aria-hidden="true" style={{ display: 'block', maxWidth: '100%', marginTop: 6 }}>
         <line x1="0" y1="100" x2="120" y2="100" stroke="#231f20" strokeWidth="2" />
         <rect x="6" y="66" width="18" height="34" fill="#0d7680" />

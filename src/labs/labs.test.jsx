@@ -6,8 +6,8 @@ import OverfitLab from './OverfitLab.jsx'
 import DrawdownLab from './DrawdownLab.jsx'
 import DiversityLab from './DiversityLab.jsx'
 import BuildAlphaLab from './BuildAlphaLab.jsx'
-import { LAB_LOADERS } from '@/station/StationPage.jsx'
-import { FITNESS_PRESETS, BUILD_PARTS, THRESHOLDS_NOTE, assemble } from '@/content/stations.js'
+import { LAB_LOADERS } from './index.js'
+import { FITNESS_PRESETS, BUILD_PARTS, THRESHOLDS_NOTE, assemble } from '@/content/labs.js'
 import { buildCurves, bestDecay } from '@/sim/turnover.js'
 import { simulatePnl, maxDrawdown } from '@/sim/drawdown.js'
 import { POOL, BEST_FOUR_INDICES } from '@/sim/diversity.js'
@@ -50,12 +50,12 @@ describe('every lab', () => {
     }
   })
 
-  it('StationPage wires a real lab for each station', async () => {
-    expect((await LAB_LOADERS.start()).default).toBe(BuildAlphaLab)
-    expect((await LAB_LOADERS.metrics()).default).toBe(FitnessLab)
+  it('the lab map loads a real lab for each content lab name', async () => {
+    expect((await LAB_LOADERS['build-alpha']()).default).toBe(BuildAlphaLab)
+    expect((await LAB_LOADERS.fitness()).default).toBe(FitnessLab)
     expect((await LAB_LOADERS.turnover()).default).toBe(TurnoverLab)
-    expect((await LAB_LOADERS.overfitting()).default).toBe(OverfitLab)
-    expect((await LAB_LOADERS.drawdowns()).default).toBe(DrawdownLab)
+    expect((await LAB_LOADERS.overfit()).default).toBe(OverfitLab)
+    expect((await LAB_LOADERS.drawdown()).default).toBe(DrawdownLab)
     expect((await LAB_LOADERS.diversity()).default).toBe(DiversityLab)
   })
 })

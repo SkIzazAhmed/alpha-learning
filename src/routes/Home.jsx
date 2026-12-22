@@ -1,13 +1,11 @@
-import { Suspense } from 'react'
-import Loading from '@/components/Loading.jsx'
 import { useTheme } from '@/themes/ThemeProvider.jsx'
+import Page from './Page.jsx'
 
 export default function Home() {
-  const theme = useTheme()
-  const ThemeHome = theme.Home
+  const { Home: LookHome } = useTheme()
   return (
-    <Suspense fallback={<Loading />}>
-      <ThemeHome />
-    </Suspense>
+    <Page>
+      <LookHome />
+    </Page>
   )
 }

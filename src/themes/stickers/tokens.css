@@ -414,107 +414,15 @@ html[data-look='stickers'] .sk-next:hover {
   background: #36313a;
 }
 
-/* ---------- Shared station markup (src/station) ---------- */
-html[data-look='stickers'] .station-challenge {
-  background: var(--ink);
-  color: #ffffff;
-  border-radius: 18px;
-  padding: 14px 16px;
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 1.35;
-}
-html[data-look='stickers'] .station-challenge h2 {
-  margin: 0 0 4px;
-  font-size: 14px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--yellow);
-}
-html[data-look='stickers'] .station-challenge p {
-  margin: 0;
-}
-html[data-look='stickers'] .station-challenge p:last-child {
-  margin-top: 6px;
-  color: var(--yellow);
-}
 
-html[data-look='stickers'] .station-quiz {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-html[data-look='stickers'] .station-quiz h2 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 800;
-}
-html[data-look='stickers'] .station-question {
-  min-width: 0;
-}
-html[data-look='stickers'] .station-question legend {
-  padding: 0;
-  margin-bottom: 8px;
-  font-size: 16px;
-  font-weight: 700;
-}
-html[data-look='stickers'] .station-question button {
-  display: block;
-  width: 100%;
-  min-height: 50px;
-  margin: 0 0 8px;
-  padding: 10px 14px;
-  border: 2.5px solid #bdb9b0;
-  border-radius: 14px;
-  background: #ffffff;
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 16px;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
-}
-html[data-look='stickers'] .station-question button:hover:not(:disabled) {
-  border-color: var(--ink);
-}
-html[data-look='stickers'] .station-question button:disabled {
-  cursor: default;
-}
 /* Selected: yellow fill, ink border, heavier text and a leading mark, never colour alone. */
-html[data-look='stickers'] .station-question button[aria-pressed='true'] {
-  border-color: var(--ink);
-  background: var(--yellow);
-  font-weight: 800;
-}
-html[data-look='stickers'] .station-question button[aria-pressed='true']::before {
-  content: '\2022\00a0';
-}
 /* Right answer (locked after a right pick): green fill with a tick. */
-html[data-look='stickers'] .station-question button[aria-pressed='true']:disabled {
-  border-color: var(--ink);
-  background: var(--good);
-  color: var(--ink);
-}
-html[data-look='stickers'] .station-question button[aria-pressed='true']:disabled::before {
-  content: '\2713\00a0';
-}
 /* Wrong pick (still open): red border and a cross. */
-html[data-look='stickers'] .station-question button[aria-pressed='true']:not(:disabled) {
-  border: 3px solid var(--red);
-  background: var(--bad-bg);
-  color: var(--ink);
-}
-html[data-look='stickers'] .station-question button[aria-pressed='true']:not(:disabled)::before {
-  content: '\2715\00a0';
-}
-html[data-look='stickers'] .station-question p[role='status'] {
-  margin: 4px 0 0;
-  font-size: 16px;
-  line-height: 1.5;
-}
-html[data-look='stickers'] .station-question p[role='status']:empty {
-  display: none;
+
+/* ---------- Player pages ---------- */
+html[data-look='stickers'] .sk-play {
+  box-sizing: border-box;
+  min-height: 100vh;
 }
 
 @media (prefers-reduced-motion: reduce) {

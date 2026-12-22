@@ -18,7 +18,7 @@ export default function PickerTile({ selected }) {
       }}
     >
       <span aria-hidden="true" style={{ position: 'absolute', left: 16, top: 0, bottom: 0, width: 2, background: '#e5484d' }} />
-      <span style={{ display: 'block', font: "800 17px 'Schibsted Grotesk', system-ui, sans-serif", color: '#101a4d' }}>Alpha Lab</span>
+      <span style={{ display: 'block', font: "800 17px 'Schibsted Grotesk', system-ui, sans-serif", color: '#101a4d' }}>AlphaLearn</span>
       <span style={{ display: 'block', font: "700 16px Caveat, cursive", color: '#1b3a9e' }}>research notebook</span>
       <svg width="120" height="70" viewBox="0 0 120 70" aria-hidden="true" style={{ display: 'block', maxWidth: '100%' }}>
         <path d="M0 66 C14 40 28 26 50 22 S94 20 120 24" stroke="#16297a" strokeWidth="2.5" fill="none" />

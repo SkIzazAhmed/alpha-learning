@@ -14,6 +14,7 @@ import {
   Announcer,
   PlayerHeader,
   partsLockReason,
+  bossLockReason,
   lessonInfo,
   lessonHref,
   BAD,
@@ -57,10 +58,7 @@ function latestAttempt(record) {
 }
 
 function lockReason(kind, id, state) {
-  if (kind === 'level') return partsLockReason(state, id)
-  const levels = LEVELS.filter((l) => l.world === id)
-  const passed = levels.filter((l) => state.tests[l.id]?.passed).length
-  return `Pass every level test in World ${id} first (${passed} of ${levels.length} passed).`
+  return kind === 'level' ? partsLockReason(state, id) : bossLockReason(state, id)
 }
 
 // What a first pass opened, in words.
