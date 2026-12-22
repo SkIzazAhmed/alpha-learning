@@ -6,7 +6,8 @@
 // It needs pdftotext (poppler-utils). Only truncated SHA-256 digests of normalised 8-word runs
 // are written: never the book's text.
 import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { bookWords, runsOf, RUN, DIGEST_HEX } from '../src/content/bookGuard.js'
 
 const [pdf, first, last, out, label = ''] = process.argv.slice(2)
@@ -29,5 +30,6 @@ const file = {
   pages: [Number(first), Number(last)],
   digests: [...digests].sort(),
 }
+mkdirSync(dirname(out), { recursive: true })
 writeFileSync(out, `${JSON.stringify(file, null, 2)}\n`)
 console.log(`${out}: ${digests.size} digests from pages ${first} to ${last}`)
