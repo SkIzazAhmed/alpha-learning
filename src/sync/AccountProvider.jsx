@@ -1,0 +1,218 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import Loading from '@/components/Loading.jsx'
+import { StoreProvider, useStore } from '@/progress/StoreProvider.jsx'
+import { STORAGE_KEY } from '@/progress/store.js'
+import { ThemeProvider } from '@/themes/ThemeProvider.jsx'
+import SignIn from '@/routes/SignIn.jsx'
+import { loadRemote, syncConfig } from './config.js'
+import { createSync } from './engine.js'
+import GuestChoice from './GuestChoice.jsx'
+
+// With no backend configured, accounts are off and the app is R1.
+const OFF = {
+  mode: 'off',
+  user: null,
+  loading: false,
+  status: 'saved',
+  isAdmin: false,
+  signIn: async () => {},
+  signOut: async () => 'done',
+}
+
+const AccountContext = createContext(OFF)
+
+// { mode: 'off' | 'on', user, loading, signIn, signOut(force?) -> 'done' | 'unsaved', status, isAdmin }
+export const useAccount = () => useContext(AccountContext)
+
+function memoryStorage() {
+  const m = new Map()
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => void m.set(k, String(v)),
+    removeItem: (k) => void m.delete(k),
+  }
+}
+
+// The store and the sync engine must share one storage, so it is chosen here.
+function browserStorage() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) return window.localStorage
+  } catch {
+    // access itself can throw (Safari private mode, blocked cookies)
+  }
+  return memoryStorage()
+}
+
+const forget = (storage, key) => {
+  try {
+    storage.removeItem(key)
+  } catch {
+    // nothing to clean up
+  }
+}
+
+// Wraps the app: R1's store when accounts are off; otherwise the sign-in screen until a player
+// signs in, then their own store, kept in step with their account.
+export function AccountProvider({ remote, config, storage, now, children }) {
+  // Whether accounts are on is known at once from the build's settings; only the remote loads.
+  const [off] = useState(() => remote === null || (remote === undefined && (config ?? syncConfig()).mode === 'off'))
+  if (off) {
+    return (
+      <StoreProvider storage={storage} now={now}>
+        {children}
+      </StoreProvider>
+    )
+  }
+  return (
+    <Accounts given={remote} config={config} storage={storage} now={now}>
+      {children}
+    </Accounts>
+  )
+}
+
+function Accounts({ given, config, storage: givenStorage, now, children }) {
+  const [storage] = useState(() => givenStorage ?? browserStorage())
+  const [remote, setRemote] = useState(given ?? null)
+  const [user, setUser] = useState(undefined) // undefined until the session is known
+  const [isAdmin, setAdmin] = useState(false)
+
+  useEffect(() => {
+    if (given) return undefined
+    let live = true
+    loadRemote(config ?? syncConfig())
+      .then((loaded) => live && loaded && setRemote(loaded))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [given, config])
+
+  useEffect(() => {
+    if (!remote) return undefined
+    let live = true
+    let changed = false
+    const off = remote.onUserChange((next) => {
+      changed = true
+      if (live) setUser(next ?? null)
+    })
+    remote.getUser().then(
+      (found) => live && !changed && setUser(found ?? null),
+      () => live && !changed && setUser(null),
+    )
+    return () => {
+      live = false
+      off()
+    }
+  }, [remote])
+
+  const userId = user?.id ?? null
+  useEffect(() => {
+    setAdmin(false)
+    if (!remote || !userId) return undefined
+    let live = true
+    remote.isAdmin().then(
+      (yes) => live && setAdmin(yes === true),
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [remote, userId])
+
+  const signIn = useCallback(() => remote.signIn(), [remote])
+  const signedOut = useCallback(() => setUser(null), [])
+
+  if (!remote || user === undefined) {
+    return (
+      <AccountContext.Provider value={{ ...OFF, mode: 'on', loading: true }}>
+        <Loading />
+      </AccountContext.Provider>
+    )
+  }
+
+  if (!user) {
+    // The sign-in screen wears this device's saved look, read but never settled or saved.
+    return (
+      <AccountContext.Provider value={{ ...OFF, mode: 'on', signIn }}>
+        <StoreProvider storage={storage} now={now} settleOnMount={false}>
+          <ThemeProvider>
+            <SignIn />
+          </ThemeProvider>
+        </StoreProvider>
+      </AccountContext.Provider>
+    )
+  }
+
+  return (
+    <StoreProvider key={user.id} storage={storage} now={now} storageKey={`${STORAGE_KEY}:${user.id}`} settleOnMount={false}>
+      <SignedIn remote={remote} user={user} storage={storage} isAdmin={isAdmin} signIn={signIn} onSignedOut={signedOut}>
+        {children}
+      </SignedIn>
+    </StoreProvider>
+  )
+}
+
+function SignedIn({ remote, user, storage, isAdmin, signIn, onSignedOut, children }) {
+  const { store } = useStore()
+  const syncRef = useRef(null)
+  const [status, setStatus] = useState('saved')
+  const [choice, setChoice] = useState(null)
+  const userRef = useRef(user)
+  userRef.current = user
+
+  // A fresh engine per effect run: a stopped engine stays stopped, so StrictMode's second run
+  // gets its own.
+  useEffect(() => {
+    const sync = createSync({ store, remote, storage, user: userRef.current })
+    syncRef.current = sync
+    sync.onStatus(setStatus)
+    sync.onGuestChoice(setChoice)
+    setStatus(sync.status())
+    setChoice(sync.guestChoice())
+    sync.start().catch(() => {})
+    return () => {
+      sync.stop()
+      if (syncRef.current === sync) syncRef.current = null
+      setChoice(null)
+    }
+  }, [store, remote, storage])
+
+  const signOut = useCallback(
+    async (force = false) => {
+      const sync = syncRef.current
+      if (sync && !force) {
+        const saved = await sync.flush()
+        if (!saved && sync.status() !== 'saved') return 'unsaved'
+      }
+      sync?.stop()
+      try {
+        await remote.signOut()
+      } catch {
+        // signed out on this device regardless; the account keeps what it last saved
+      }
+      forget(storage, store.key)
+      forget(storage, `alphaLearn.sync:${user.id}`)
+      onSignedOut()
+      return 'done'
+    },
+    [remote, storage, store, user.id, onSignedOut],
+  )
+
+  const value = useMemo(
+    () => ({ mode: 'on', user, loading: false, signIn, signOut, status, isAdmin }),
+    [user, signIn, signOut, status, isAdmin],
+  )
+
+  return (
+    <AccountContext.Provider value={value}>
+      {children}
+      <GuestChoice
+        choice={choice}
+        onAnswer={(which) => {
+          choice?.resolve(which)
+          setChoice(null)
+        }}
+      />
+    </AccountContext.Provider>
+  )
+}

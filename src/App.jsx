@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { StoreProvider } from '@/progress/StoreProvider.jsx'
+import { AccountProvider } from '@/sync/AccountProvider.jsx'
 import { ThemeProvider } from '@/themes/ThemeProvider.jsx'
 import Home from '@/routes/Home.jsx'
 import World from '@/routes/World.jsx'
@@ -12,9 +12,10 @@ import Shop from '@/routes/Shop.jsx'
 import Settings from '@/routes/Settings.jsx'
 import RouteChange from '@/routes/RouteChange.jsx'
 
-export default function App({ storage, now }) {
+// remote: the accounts backend; left out, it comes from the build's settings (none: R1, no sign-in).
+export default function App({ storage, now, remote }) {
   return (
-    <StoreProvider storage={storage} now={now}>
+    <AccountProvider storage={storage} now={now} remote={remote}>
       <ThemeProvider>
         <RouteChange />
         <Routes>
@@ -30,6 +31,6 @@ export default function App({ storage, now }) {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ThemeProvider>
-    </StoreProvider>
+    </AccountProvider>
   )
 }

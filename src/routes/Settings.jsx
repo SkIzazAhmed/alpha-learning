@@ -12,21 +12,94 @@ import {
 import { useStore } from '@/progress/StoreProvider.jsx'
 import { THEMES, getTheme } from '@/themes/index.js'
 import { useTheme } from '@/themes/ThemeProvider.jsx'
+import { useAccount } from '@/sync/AccountProvider.jsx'
 import Page from './Page.jsx'
 
 const H2 = 'text-xl font-extrabold [font-family:var(--font-heading,inherit)]'
+
+const STATUS = {
+  saved: 'Saved',
+  saving: 'Saving…',
+  offline: "Offline: will save when you're back online",
+}
+
+const RESET_LOCAL =
+  'Your fund goes back to the start and every lesson, call and test is cleared. Your looks and settings stay. This cannot be undone.'
+const RESET_ACCOUNT =
+  'Your fund goes back to the start and every lesson, call and test is cleared on every device signed in to this account. Your looks and settings stay. This cannot be undone.'
+
+// Signed in: who, whether progress is saved, sign out, and the admin page for admins.
+function AccountSection() {
+  const { user, status, isAdmin, signOut } = useAccount()
+  const [warn, setWarn] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  async function leave(force) {
+    setBusy(true)
+    try {
+      const result = await signOut(force)
+      if (result === 'unsaved') setWarn(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section aria-labelledby="account-heading" className="flex flex-col gap-2">
+      <h2 id="account-heading" className={H2}>Account</h2>
+      <p className="text-base font-semibold">{user.name || user.email}</p>
+      <p className="text-base" aria-live="polite">{STATUS[status] ?? STATUS.saved}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => leave(false)}>
+          Sign out
+        </Button>
+        {isAdmin && (
+          <Link to="/admin" className="inline-flex min-h-11 items-center underline">
+            Admin
+          </Link>
+        )}
+      </div>
+      <Dialog open={warn} onOpenChange={setWarn}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Sign out?</DialogTitle>
+            <DialogDescription>Some progress hasn't been saved yet. Signing out now loses it.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" className="min-h-11" onClick={() => setWarn(false)}>
+              Stay signed in
+            </Button>
+            <Button
+              className="min-h-11"
+              onClick={() => {
+                setWarn(false)
+                leave(true)
+              }}
+            >
+              Sign out anyway
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </section>
+  )
+}
 
 // Switch among owned looks, sound on or off, and reset.
 export default function Settings() {
   const { Shell, id: current } = useTheme()
   const { state, store } = useStore()
   const [open, setOpen] = useState(false)
+  const account = useAccount()
+  const signedIn = account.mode === 'on' && !!account.user
   const owned = THEMES.filter((t) => state.looks[t.id])
 
   return (
     <Page>
       <Shell title="Settings" back={{ to: '/', label: 'Home' }}>
         <div className="flex flex-col gap-5">
+          {signedIn && <AccountSection />}
+
           <section aria-labelledby="looks-heading" className="flex flex-col gap-2">
             <h2 id="looks-heading" className={H2}>Look</h2>
             <div role="radiogroup" aria-label="Looks" className="grid grid-cols-2 gap-3">
@@ -78,7 +151,9 @@ export default function Settings() {
 
           <section aria-labelledby="reset-heading" className="flex flex-col gap-2">
             <h2 id="reset-heading" className={H2}>Progress</h2>
-            <p className="text-base">Progress is saved in this browser only.</p>
+            <p className="text-base">
+              {signedIn ? 'Progress is saved to your account.' : 'Progress is saved in this browser only.'}
+            </p>
             <Button variant="outline" className="min-h-11 self-start" onClick={() => setOpen(true)}>
               Reset progress
             </Button>
@@ -88,9 +163,7 @@ export default function Settings() {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Erase your fund and progress?</DialogTitle>
-                <DialogDescription>
-                  Your fund goes back to the start and every lesson, call and test is cleared. Your looks and settings stay. This cannot be undone.
-                </DialogDescription>
+                <DialogDescription>{signedIn ? RESET_ACCOUNT : RESET_LOCAL}</DialogDescription>
               </DialogHeader>
               <DialogFooter>
                 <Button variant="outline" className="min-h-11" onClick={() => setOpen(false)}>

@@ -50,3 +50,19 @@ describe('StoreProvider', () => {
     }
   })
 })
+
+describe('StoreProvider for an account', () => {
+  it('saves under the given key and leaves settling to the sync engine', () => {
+    let t = new Date(2026, 11, 1, 10).getTime()
+    const now = () => t
+    const storage = memoryStorage()
+    const key = `${STORAGE_KEY}:u1`
+    createStore(storage, { now, key }).completeLesson('w1-ch1-l2')
+    t += 2 * 86400000
+    render(<StoreProvider storage={storage} now={now} storageKey={key} settleOnMount={false}><Probe /></StoreProvider>)
+    expect(api.store.key).toBe(key)
+    act(() => document.dispatchEvent(new Event('visibilitychange')))
+    expect(api.state.ledger.map((e) => e.id)).not.toContain('run:2026-12-02')
+    expect(storage.getItem(STORAGE_KEY)).toBeNull()
+  })
+})
