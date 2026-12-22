@@ -44,12 +44,31 @@ function browserStorage() {
   return memoryStorage()
 }
 
+// The last account signed in on this browser, so its progress can still be cleared if its
+// session is found gone when the app next opens.
+const LAST_ACCOUNT = 'alphaLearn.lastAccount'
+
 const forget = (storage, key) => {
   try {
     storage.removeItem(key)
   } catch {
     // nothing to clean up
   }
+}
+
+const readKey = (storage, key) => {
+  try {
+    return storage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+// Removes an account's progress from this browser.
+function wipe(storage, id) {
+  forget(storage, `${STORAGE_KEY}:${id}`)
+  forget(storage, `alphaLearn.sync:${id}`)
+  if (readKey(storage, LAST_ACCOUNT) === id) forget(storage, LAST_ACCOUNT)
 }
 
 // Wraps the app: R1's store when accounts are off; otherwise the sign-in screen until a player
@@ -78,7 +97,7 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
   // The admin answer belongs to the account it was asked for, so it never carries over a switch.
   const [admin, setAdmin] = useState({ id: null, yes: false })
   const [loadFailed, setLoadFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
+  const [attempt, setAttempt] = useState(0) // loads tried again after a failure
 
   useEffect(() => {
     if (given) return undefined
@@ -105,14 +124,21 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
       if (live) setUser(next ?? null)
     })
     remote.getUser().then(
-      (found) => live && !changed && setUser(found ?? null),
+      (found) => {
+        if (!live || changed) return
+        // A definite "signed out": the last account's session died while the app was closed.
+        const last = readKey(storage, LAST_ACCOUNT)
+        if (!found && last) wipe(storage, last)
+        setUser(found ?? null)
+      },
+      // Unknown (offline): keep everything; the session may still be alive.
       () => live && !changed && setUser(null),
     )
     return () => {
       live = false
       off()
     }
-  }, [remote])
+  }, [remote, storage])
 
   const userId = user?.id ?? null
   const isAdmin = !!userId && admin.id === userId && admin.yes
@@ -124,9 +150,13 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
   useEffect(() => {
     const before = previous.current
     previous.current = userId
-    if (before && before !== userId) {
-      forget(storage, `${STORAGE_KEY}:${before}`)
-      forget(storage, `alphaLearn.sync:${before}`)
+    if (before && before !== userId) wipe(storage, before)
+    if (userId) {
+      try {
+        storage.setItem(LAST_ACCOUNT, userId)
+      } catch {
+        // only a later clean-up is lost
+      }
     }
   }, [userId, storage])
 
@@ -149,6 +179,7 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
     return (
       <AccountContext.Provider value={{ ...OFF, mode: 'on' }}>
         <LoadFailed
+          retried={attempt > 0}
           onRetry={() => {
             setLoadFailed(false)
             setAttempt((n) => n + 1)
@@ -188,15 +219,22 @@ function Accounts({ given, config, storage: givenStorage, now, children }) {
   )
 }
 
-function LoadFailed({ onRetry }) {
+// After a retry has failed too, a reload: some browsers cache a failed dynamic import.
+function LoadFailed({ retried, onRetry }) {
   return (
     <main className="flex flex-col items-start gap-3 p-6">
       <p role="alert" className="text-base">
         Couldn't start AlphaLearn. Check your connection and try again.
       </p>
-      <Button className="min-h-11" onClick={onRetry}>
-        Try again
-      </Button>
+      {retried ? (
+        <Button className="min-h-11" onClick={() => window.location.reload()}>
+          Reload
+        </Button>
+      ) : (
+        <Button className="min-h-11" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
     </main>
   )
 }
@@ -240,7 +278,7 @@ function SignedIn({ remote, user, storage, isAdmin, signIn, onSignedOut, childre
         // signed out on this device regardless; the account keeps what it last saved
       }
       forget(storage, store.key)
-      forget(storage, `alphaLearn.sync:${user.id}`)
+      wipe(storage, user.id)
       onSignedOut()
       return 'done'
     },

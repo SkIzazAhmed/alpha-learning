@@ -244,6 +244,8 @@ export function createSync({
     try {
       if (days.length) {
         await remote.logDays(days)
+        // Stopped meanwhile (signed out): the sign-out may already have wiped the record.
+        if (stopped) return
         days.forEach((d) => logged.add(d))
         try {
           storage.setItem(loggedKey, JSON.stringify([...logged].sort()))
@@ -251,6 +253,7 @@ export function createSync({
           // logging again later is harmless
         }
       }
+      if (stopped) return
       await remote.touch()
     } catch {
       // the push itself succeeded; days not logged now are logged after the next one

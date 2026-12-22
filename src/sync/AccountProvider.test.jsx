@@ -279,3 +279,48 @@ describe('guest choice dialog', () => {
     await waitFor(() => expect(keep).toHaveFocus())
   })
 })
+
+describe('a session that was already gone when the app opened', () => {
+  function leftBehind() {
+    const storage = memoryStorage()
+    storage.setItem('alphaLearn.lastAccount', 'u1')
+    storage.setItem(accountKey, JSON.stringify(played('w1-ch1-l1')))
+    storage.setItem(`alphaLearn.sync:${user.id}`, '[]')
+    return storage
+  }
+
+  it('remembers who signed in last', async () => {
+    const { storage } = renderAt('/', { remote: createFakeRemote({ user }) })
+    await screen.findByRole('heading', { level: 1, name: 'AlphaLearn' })
+    await waitFor(() => expect(storage.getItem('alphaLearn.lastAccount')).toBe('u1'))
+  })
+
+  it("signed out for sure: the last account's progress leaves the browser", async () => {
+    const storage = leftBehind()
+    renderAt('/', { storage, remote: createFakeRemote() })
+    await screen.findByRole('button', { name: 'Continue with Google' })
+    expect(storage.has(accountKey)).toBe(false)
+    expect(storage.has(`alphaLearn.sync:${user.id}`)).toBe(false)
+    expect(storage.has('alphaLearn.lastAccount')).toBe(false)
+  })
+
+  it("the session can't be checked (offline): everything stays", async () => {
+    const storage = leftBehind()
+    const remote = createFakeRemote()
+    remote._setOffline(true)
+    renderAt('/', { storage, remote })
+    await screen.findByRole('button', { name: 'Continue with Google' })
+    expect(storage.has(accountKey)).toBe(true)
+    expect(storage.has(`alphaLearn.sync:${user.id}`)).toBe(true)
+    expect(storage.getItem('alphaLearn.lastAccount')).toBe('u1')
+  })
+
+  it('signing out in Settings forgets the last account too', async () => {
+    const remote = createFakeRemote({ user })
+    const { storage } = renderAt('/settings', { remote })
+    await waitFor(() => expect(storage.getItem('alphaLearn.lastAccount')).toBe('u1'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    await screen.findByRole('button', { name: 'Continue with Google' })
+    expect(storage.has('alphaLearn.lastAccount')).toBe(false)
+  })
+})

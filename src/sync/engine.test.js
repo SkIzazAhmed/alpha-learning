@@ -630,3 +630,23 @@ describe('account guard', () => {
     expect(a.sync.status()).toBe('offline')
   })
 })
+
+describe('stop during the after-push logging', () => {
+  it('does not write the logged days back once stopped (sign-out wiped them)', async () => {
+    const c = clock()
+    const remote = createFakeRemote({ user })
+    const a = track(device(remote, c))
+    await a.sync.start()
+    let finish
+    const real = remote.logDays
+    remote.logDays = vi.fn((days) => new Promise((resolve) => (finish = () => resolve(real(days)))))
+    a.store.completeLesson(A1)
+    const flushed = a.sync.flush()
+    await vi.waitFor(() => expect(remote.logDays).toHaveBeenCalled())
+    a.sync.stop()
+    a.storage.removeItem(`alphaLearn.sync:${user.id}`)
+    finish()
+    await flushed
+    expect(a.storage.getItem(`alphaLearn.sync:${user.id}`)).toBeNull()
+  })
+})
