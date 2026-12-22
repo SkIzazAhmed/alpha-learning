@@ -6,9 +6,10 @@ import { summaryOf } from './summary.js'
 export const GUEST_KEY = STORAGE_KEY
 export const DEBOUNCE_MS = 2000
 export const MAX_RETRIES = 3
+export const MAX_WAIT_MS = 10000
 
 // JSON with object keys sorted, so two equal states compare equal whatever their key order.
-function stable(value) {
+export function stable(value) {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`
   if (value && typeof value === 'object') {
     return `{${Object.keys(value)
@@ -41,10 +42,13 @@ export function createSync({
   let synced = null // stable JSON of the copy the account is known to hold
   let pulled = false // the first pull has succeeded (guest progress handled)
   let ready = false // start has finished: changes may be pushed
+  let started = false
   let stopped = false
   let offline = false
-  let timer = null
+  let timer = null // the trailing debounce
+  let maxTimer = null // the longest a change waits, from the first unpushed one
   let choice = null
+  let answer = null // settles the pending guest choice
   let queue = Promise.resolve()
   let current = 'saved'
   let quiet = false // the engine's own merges are not local changes
@@ -97,19 +101,29 @@ export function createSync({
     return state
   }
 
-  // Pulls and merges; false when offline. A pull that leaves nothing unsaved ends offline.
+  // Any failed remote step (offline or not) reads as offline. Unknown errors are retried after
+  // the debounce; offline ones wait for the next trigger (back online, focus, a change).
+  function failed(err) {
+    if (stopped) return false
+    offline = true
+    emit()
+    if (!isOffline(err) && dirty()) schedule()
+    return false
+  }
+
+  // Pulls and merges; false when offline, stopped or the guest choice was cancelled. A pull that
+  // leaves nothing unsaved ends offline.
   async function pullNow() {
+    if (stopped) return false
     let row
     try {
       row = await remote.pull()
     } catch (err) {
-      if (!isOffline(err)) throw err
-      offline = true
-      emit()
-      return false
+      return failed(err)
     }
+    if (stopped) return false
     if (!pulled) {
-      await firstPull(row)
+      if (!(await firstPull(row))) return false
     } else {
       take(row)
     }
@@ -118,23 +132,26 @@ export function createSync({
     return true
   }
 
-  // The first successful pull: a guest's progress under the old key is handled here.
+  // The first successful pull: a guest's state under the old key is handled here, and the key
+  // removed once the result is saved under the account's. False when stop cancelled the choice.
   async function firstPull(row) {
-    const guest = store.key === GUEST_KEY ? null : readGuest()
+    const ownsGuestKey = store.key !== GUEST_KEY
+    const guest = ownsGuestKey ? readGuest() : null
     const account = clean(row?.state)
     if (!hasProgress(guest)) {
       take(row)
     } else if (!hasProgress(account)) {
       take(row)
       adopt(guest, account)
-      dropGuest()
     } else {
       const which = await ask()
+      if (which === 'cancel' || stopped) return false
       take(row)
       if (which === 'device') adopt(guest, account)
-      dropGuest()
     }
+    if (ownsGuestKey) dropGuest()
     pulled = true
+    return true
   }
 
   function readGuest() {
@@ -161,13 +178,18 @@ export function createSync({
     absorb({ ...guest, looks: { ...account?.looks, ...guest.looks }, resetAt })
   }
 
+  // Publishes the guest choice; resolves 'account', 'device', or 'cancel' when stopped first.
   function ask() {
     return new Promise((resolve) => {
+      answer = (which) => {
+        choice = null
+        answer = null
+        resolve(which)
+      }
+      const mine = answer
       choice = {
         resolve(which) {
-          if (choice !== this) return
-          choice = null
-          resolve(which === 'device' ? 'device' : 'account')
+          if (answer === mine) answer(which === 'device' ? 'device' : 'account')
         },
       }
       choiceListeners.forEach((fn) => fn(choice))
@@ -176,6 +198,7 @@ export function createSync({
 
   // Pushes the store's state; on a version conflict pulls, merges and retries (3 times at most).
   async function pushNow() {
+    if (stopped) return false
     if (!pulled) {
       const ok = await pullNow()
       if (!ok) return false
@@ -186,16 +209,16 @@ export function createSync({
       return true
     }
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      if (stopped) return false
       const state = store.get()
       let res
       try {
         res = await remote.push({ state, summary: summaryOf(state, store.today()), expected: version })
       } catch (err) {
-        if (!isOffline(err)) throw err
-        offline = true
-        emit()
-        return false
+        return failed(err)
       }
+      if (stopped) return false
+      if (!res?.ok && !res?.conflict) return failed(new Error('Unexpected push result'))
       if (res.ok) {
         version = res.version
         synced = stable(state)
@@ -229,23 +252,29 @@ export function createSync({
         }
       }
       await remote.touch()
-    } catch (err) {
-      if (!isOffline(err)) throw err
+    } catch {
+      // the push itself succeeded; days not logged now are logged after the next one
     }
   }
 
   function cancel() {
     if (timer !== null) clearTimer(timer)
+    if (maxTimer !== null) clearTimer(maxTimer)
     timer = null
+    maxTimer = null
   }
 
+  function fire() {
+    cancel()
+    enqueue(pushNow).catch(() => {})
+  }
+
+  // A trailing debounce, but no change waits longer than MAX_WAIT_MS after the first unpushed one.
   function schedule() {
     if (stopped || !ready) return
-    cancel()
-    timer = setTimer(() => {
-      timer = null
-      enqueue(pushNow).catch(() => {})
-    }, DEBOUNCE_MS)
+    if (timer !== null) clearTimer(timer)
+    timer = setTimer(fire, DEBOUNCE_MS)
+    if (maxTimer === null) maxTimer = setTimer(fire, MAX_WAIT_MS)
   }
 
   const pullThenPush = () =>
@@ -265,6 +294,8 @@ export function createSync({
 
   return {
     async start() {
+      if (started) return
+      started = true
       cleanups.push(
         store.subscribe(() => {
           if (quiet) return
@@ -281,13 +312,11 @@ export function createSync({
           enqueue(pushNow).catch(() => {})
         }
       })
-      try {
-        await enqueue(pullNow)
-      } finally {
-        // Running costs are settled only once the account's played days are known (or offline).
-        store.settle()
-        ready = true
-      }
+      await enqueue(pullNow).catch(failed)
+      if (stopped) return
+      // Running costs are settled only once the account's played days are known (or offline).
+      store.settle()
+      ready = true
       emit()
       if (pulled && dirty()) await enqueue(pushNow).catch(() => {})
     },
@@ -295,6 +324,7 @@ export function createSync({
     stop() {
       stopped = true
       cancel()
+      answer?.('cancel')
       cleanups.splice(0).forEach((fn) => fn())
       statusListeners.clear()
       choiceListeners.clear()
@@ -308,7 +338,9 @@ export function createSync({
     },
 
     // Pushes now; true when the account holds everything, false if offline or still conflicting.
+    // Never waits on an unanswered guest choice.
     flush() {
+      if (choice || stopped) return Promise.resolve(false)
       cancel()
       return enqueue(pushNow).catch(() => false)
     },

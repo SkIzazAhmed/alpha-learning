@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createSync, GUEST_KEY } from './engine.js'
+import { createSync, GUEST_KEY, stable } from './engine.js'
 import { createFakeRemote } from './fakeRemote.js'
 import { createStore } from '@/progress/store.js'
-import { defaultState } from '@/progress/state.js'
+import { defaultState, parseSaved } from '@/progress/state.js'
 import { fund, inventory } from '@/progress/selectors.js'
-import { levelById } from '@/content/worlds/index.js'
+import { LEVELS, levelById } from '@/content/worlds/index.js'
 
 const user = { id: 'u1', name: 'Asha', email: 'asha@example.com' }
 const KEY = 'alphaLearn.v1:u1'
@@ -420,5 +420,182 @@ describe('activity log', () => {
     expect(logged).toEqual([day1, day2])
     expect(remote._activity).toHaveLength(2)
     expect(touch).toHaveBeenCalled()
+  })
+})
+
+// A remote that serves whichever account is signed in, as one browser does across sign-ins.
+function switchingRemote(remotes) {
+  let who = Object.keys(remotes)[0]
+  const on = () => remotes[who]
+  return {
+    switchTo: (id) => void (who = id),
+    pull: () => on().pull(),
+    push: (args) => on().push(args),
+    logDays: (days) => on().logDays(days),
+    touch: () => on().touch(),
+  }
+}
+
+describe('stopping', () => {
+  it('a stopped engine does no more work, even mid-push: the next account is untouched', async () => {
+    const c = clock()
+    const first = createFakeRemote({ user })
+    const second = createFakeRemote({ user: { id: 'u2', name: 'Ravi', email: 'ravi@example.com' } })
+    const remote = switchingRemote({ u1: first, u2: second })
+    const a = track(device(remote, c))
+    await a.sync.start()
+    const other = createStore(memoryStorage(), { now: c.now })
+    other.completeLesson(A2)
+    const push = remote.push
+    remote.push = async (args) => {
+      first._writeBehind(other.get())
+      const res = await push(args)
+      a.sync.stop() // signed out while this push was conflicting
+      remote.switchTo('u2')
+      return res
+    }
+    a.store.completeLesson(A1)
+    expect(await a.sync.flush()).toBe(false)
+    await wait(20000)
+    expect(second._rows).toEqual({})
+  })
+
+  it('a second start does nothing', async () => {
+    const c = clock()
+    const remote = createFakeRemote({ user })
+    const a = track(device(remote, c))
+    await a.sync.start()
+    const pull = vi.spyOn(remote, 'pull')
+    await a.sync.start()
+    a.focus()
+    await idle()
+    expect(pull).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('pending guest choice', () => {
+  async function pending() {
+    const c = clock()
+    const remote = giftedRemote()
+    const d = track(device(remote, c))
+    await d.sync.start()
+    d.store.completeLesson(A2)
+    await d.sync.flush()
+    const storage = guestStorage(c, (g) => g.completeLesson(A1))
+    const b = track(device(remote, c, storage))
+    const started = b.sync.start()
+    await idle()
+    expect(b.sync.guestChoice()).not.toBeNull()
+    return { remote, b, storage, started }
+  }
+
+  it('flush returns false at once instead of waiting for the answer', async () => {
+    const { b } = await pending()
+    expect(await b.sync.flush()).toBe(false)
+  })
+
+  it('stop cancels it: start ends, nothing pushed, the guest key stays', async () => {
+    const { remote, b, storage, started } = await pending()
+    const push = vi.spyOn(remote, 'push')
+    b.sync.stop()
+    await started
+    await wait(20000)
+    expect(b.sync.guestChoice()).toBeNull()
+    expect(push).not.toHaveBeenCalled()
+    expect(storage.getItem(GUEST_KEY)).not.toBeNull()
+  })
+})
+
+describe('push timing and errors', () => {
+  it('pushes within 10 s of the first change, even with a change every second', async () => {
+    const c = clock()
+    const remote = createFakeRemote({ user })
+    const a = track(device(remote, c))
+    await a.sync.start()
+    const push = vi.spyOn(remote, 'push')
+    let pushedAt = null
+    const steps = [
+      ...LEVELS.flatMap((level) => level.lessons.map((l) => () => a.store.completeLesson(l.id))),
+      ...levelById('w1-ch1').lessons[0].activities.map((_, i) => () => a.store.completeActivity(A1, i)),
+      () => a.store.setSound(true),
+    ].slice(0, 15)
+    expect(steps).toHaveLength(15)
+    for (let t = 0; t < 15; t++) {
+      steps[t]()
+      await wait(1000)
+      if (pushedAt === null && push.mock.calls.length) pushedAt = t + 1
+    }
+    expect(pushedAt).not.toBeNull()
+    expect(pushedAt).toBeLessThanOrEqual(10)
+  })
+
+  it('an unknown error shows offline and retries later', async () => {
+    const c = clock()
+    const remote = createFakeRemote({ user })
+    const a = track(device(remote, c))
+    await a.sync.start()
+    const real = remote.push
+    let fail = true
+    remote.push = vi.fn((args) => (fail ? ((fail = false), Promise.reject(new Error('boom'))) : real(args)))
+    a.store.completeLesson(A1)
+    await wait(2000)
+    expect(a.sync.status()).toBe('offline')
+    await wait(2000)
+    expect(remote.push).toHaveBeenCalledTimes(2)
+    expect(rowState(remote).lessons[A1]).toBe(true)
+    expect(a.sync.status()).toBe('saved')
+  })
+
+  it('an unknown error on the first pull still settles and reads as offline', async () => {
+    const c = clock()
+    const remote = createFakeRemote({ user })
+    remote.pull = () => Promise.reject(new Error('boom'))
+    const a = track(device(remote, c))
+    await expect(a.sync.start()).resolves.toBeUndefined()
+    expect(a.sync.status()).toBe('offline')
+  })
+})
+
+describe('guest key without progress', () => {
+  it('is removed on sign-in', async () => {
+    const c = clock()
+    const remote = createFakeRemote({ user })
+    const storage = guestStorage(c, (g) => g.setSound(true))
+    expect(storage.getItem(GUEST_KEY)).not.toBeNull()
+    const a = track(device(remote, c, storage))
+    await a.sync.start()
+    expect(storage.getItem(GUEST_KEY)).toBeNull()
+    expect(a.sync.guestChoice()).toBeNull()
+  })
+})
+
+describe('comparing copies', () => {
+  it('a saved and re-read state compares equal, so a pull with nothing new pushes nothing', async () => {
+    const c = clock()
+    const remote = giftedRemote()
+    const a = track(device(remote, c))
+    await a.sync.start()
+    const s = a.store
+    for (const lesson of levelById('w1-ch1').lessons) s.completeLesson(lesson.id)
+    s.viewCall('w1-ch1', 1)
+    s.answerCall('w1-ch1', 1, true)
+    expect(s.buy('hint')).toBe(true)
+    const attempt = s.startTest('level', 'w1-ch1')
+    s.markQuestionShown('level', 'w1-ch1', attempt.draw[0].id)
+    s.answerTest('level', 'w1-ch1', attempt.draw[0].id, 0)
+    s.useHint('level', 'w1-ch1', attempt.draw[1].id)
+    c.days(3)
+    s.settle()
+    expect(s.get().notices.length).toBeGreaterThan(0)
+    s.dismissNotice(s.get().notices[0].id)
+    const state = s.get()
+    expect(stable(parseSaved(JSON.stringify(state)))).toBe(stable(state))
+
+    expect(await a.sync.flush()).toBe(true)
+    const push = vi.spyOn(remote, 'push')
+    a.focus()
+    await wait(3000)
+    expect(push).not.toHaveBeenCalled()
+    expect(a.sync.status()).toBe('saved')
   })
 })

@@ -965,7 +965,7 @@ describe('purchases made offline on two copies', () => {
   })
 })
 
-describe('per-account key, absorb and reconcile on every step', () => {
+describe('per-account key and absorbing another copy', () => {
   const [A1, A2] = levelById(L1).lessons.map((l) => l.id)
 
   it('saves under the given key and leaves the default key alone', () => {
