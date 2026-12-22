@@ -15,12 +15,12 @@ const lessons = [
     id: L1,
     title: 'Where alphas come from',
     notes: [
-      'A big pension fund decides to buy $500 million of Volt over the next month. It cares about Volt’s next ten years, so paying a little more each day doesn’t bother it.',
+      'A big pension fund plans to buy $500 million of Volt over a month. It cares about Volt’s next ten years, so paying a bit more each day doesn’t bother it.',
       'Its steady buying nudges Volt up day after day. A short-term trader who spots it can guess tomorrow’s nudge.',
-      'Two players with different goals, each seeing only part of the picture. Their trades leave a pattern, and patterns like this are why alphas exist.',
-      'An alpha turns patterns like this into a forecast of prices. Quant trading turns those forecasts into money.',
-      'A prediction can fail: the fund may stop buying tomorrow. So an alpha is a bet, not a risk-free arbitrage, even though people call quant trading “statistical arbitrage”.',
-      'Prices also answer to news, interest rates, new rules and new technology. Know what else moves a stock before you trust a pattern in it.',
+      'On Monday the trader buys, betting the fund keeps going. Wednesday the fund hits its target and stops. Volt slips and the trader loses.',
+      'So the trader never held a sure thing, only a reasoned forecast. That is an alpha; trading on such forecasts is quant trading, and calling it “arbitrage” oversells it.',
+      'Most weeks the guess pays, because the two want different things and each sees only part of the picture. That mismatch leaves patterns to find.',
+      'Prices also answer to news, rates, new rules and technology. Know what else moves a stock before trusting a pattern in it.',
     ],
     example:
       'When a stock joins a big index, most funds that track the index buy it around the same day, whatever the price. Traders who know the date can predict that rush of buying.',
@@ -96,7 +96,7 @@ const lessons = [
       'You test a Stride idea with every window from 1 to 200 days on eight years of past data. The 37-day version shows Sharpe 2.4. Exciting?',
       'You tried 199 others. With that many tries, some were bound to look great by luck. A score means little until you count your tries.',
       'So keep the latest two years out of the search, then run the 37-day version on them. The searched years (in-sample) always flatter it; the held-back years (out-of-sample) show if it is real.',
-      'Beware hindsight too. “This would have been easy money in 2012” forgets that in 2012 nobody had today’s data, computers, or the knowledge of what came next.',
+      'Hindsight fools you too. You picked shoe stocks to test because you know Stride boomed after 2018. A researcher in 2015 had no reason to look at shoes at all.',
       'Backtests are still worth running: they show how an idea would have behaved. Just read them honestly.',
       'No single number makes an alpha good. How it was found and how it will be used matter too.',
     ],
@@ -123,13 +123,13 @@ const lessons = [
     id: L4,
     title: 'Birth and death of an alpha',
     notes: [
-      '2024: Maya’s Volt alpha, buy the week after each phone launch, earns nothing for the first time. Go back to see why.',
-      '2019: only Maya trades it. Volt climbs about 4% in launch week and she keeps nearly all of it.',
-      '2021: the climb keeps turning up, so other funds can test it on years of data and believe it. They join.',
-      '2022: five funds share one climb, and some buy days early to get in first. The jump comes sooner and smaller; Maya’s weeks swing up and down.',
-      '2024: the buying is done before launch, so launch week has nothing left. Everyone sells just after, and Volt now dips: a fresh pattern for someone new.',
+      '2024: Maya’s alpha buys Volt on each launch day and sells a week later. This year it earns nothing. Why?',
+      '2019: only Maya trades it. Volt climbs about 4% in the week after launch, and she keeps nearly all of it.',
+      '2021: the climb keeps showing up, so other funds test it on years of data, believe it and join.',
+      '2022: five funds share one climb, and some buy before launch to get in first. Much of the climb now comes before Maya buys; what is left is smaller and swings more.',
+      '2024: early buyers lift the price before launch day, so nothing is left once Maya buys. They sell just after, and Volt now dips: a fresh pattern for someone new.',
       'Testing on ten years mixes live years with dead ones; one year proves little. Weigh both.',
-      'Maya’s next move is not reviving 2019 but hunting for what pays today, with today’s data.',
+      'Maya’s next move: not reviving 2019, but hunting for what pays today.',
     ],
     example:
       'Your alpha earns $1,000 a day while you trade it alone. Four copycats arrive and the same gain is shared five ways: $200 a day each.',
@@ -348,15 +348,15 @@ const bank = [
   },
   {
     id: 'w1-ch2-q15',
-    q: 'A friend says: “This idea would have made easy money in 2008. Anyone could have traded it.” What is the flaw?',
+    q: 'A friend’s backtest shows shoe stocks paid hugely from 2015 on. He says anyone could have found that in 2015. What is the flaw?',
     options: [
-      'In 2008 nobody had today’s data, tools or knowledge of what happened next',
-      'Stock markets were closed in 2008',
-      'Data from 2008 is always wrong',
-      'There is no flaw: the past was easy to trade',
+      'He only looked at shoes because he knows they boomed; in 2015 nobody knew that',
+      'Shoe stocks could not be traded in 2015',
+      'Backtests never work on shoe stocks',
+      'There is no flaw: the past was easy to read',
     ],
     answer: 0,
-    explain: 'Hindsight makes the past look easy. Traders then lacked the data, computing power and knowledge you have now, so it was far harder than it looks.',
+    explain: 'Knowing how things turned out steers what you choose to test. A researcher in 2015 had no such clue, so the idea was far harder to find than it looks now.',
     lesson: L3,
   },
   {
@@ -526,7 +526,7 @@ const hitRate = {
     const lost = (10 - v.right) * v.lose
     return Math.abs(earned - lost) / (earned + lost)
   },
-  h1: 'Use lesson 2, "Data in, prediction out": judge a prediction by the money it makes.',
+  h1: 'Use lesson 2, "Data in, prediction out": judge a prediction by what it earns for the risk it takes.',
   h2: 'Multiply the right days by what each one earned, and the wrong days by what each one lost. It is a profit if the first total is bigger.',
 }
 
