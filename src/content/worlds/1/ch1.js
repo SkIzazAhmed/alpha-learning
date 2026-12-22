@@ -83,15 +83,15 @@ const lessons = [
     id: L3,
     title: 'Changes carry the signal',
     notes: [
-      'Volt’s price sat near $50 for weeks. Then it reported a sales jump and hit $58 in two days. The price moved because something in Volt’s data moved first.',
-      'Now take a field that reads the same every day, like the year a firm was founded. It can’t warn you about tomorrow; it has nothing new to say.',
-      'So measure how data moved. Subtract (sales this quarter minus last), divide (this quarter over last), or use any formula that grows as the change gets stronger. When the data moves, your positions move.',
-      'Before testing, say what the formula bets on in one sentence: “firms whose sales grew fastest will rise.” That sentence is its hypothesis.',
-      'On BRAIN today, ts_delay(x, d) is x from d days ago, and ts_delta(x, d) is x minus that. The builder below also ranks stocks against each other and compares each only with its industry.',
+      'Start with a hunch: when Volt’s phone sales speed up, its stock climbs over the next month. As a one-sentence bet: “firms whose sales grew fastest will rise.” That is your hypothesis.',
+      'What in the data would show it? Not the sales figure itself; big firms always sell a lot. You need how sales moved: this quarter divided by last (a ratio), or minus last (a difference).',
+      'sales / ts_delay(sales, 63) fits. ts_delay gives the value 63 trading days back, so faster growth means a bigger number and more Volt held.',
+      'When Volt reports a new quarter, the figure changes, then the price reacts, and your position changes with the figure. A field that never moves, like Volt’s founding year, has no news to give.',
+      'On BRAIN, ts_delta(x, d) is x minus ts_delay(x, d). The builder below also ranks stocks against each other and compares each only with its industry.',
     ],
     example:
       'ts_delta(close, 5) is today’s price minus the price five days ago. Its hypothesis: last week’s risers keep rising. Put a minus sign in front and the hypothesis flips: last week’s risers fall back.',
-    remember: 'Information lives in changes; each expression states one hypothesis.',
+    remember: 'Hypothesis first; then measure the change in the data that would show it.',
     activities: [
       {
         type: 'match',
