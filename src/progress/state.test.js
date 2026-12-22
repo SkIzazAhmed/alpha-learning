@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { defaultState, merge, parseSaved } from './state.js'
+import { defaultState, merge, parseSaved, STORAGE_KEY } from './state.js'
+import { createStore, levelStatus, view, todayGoal } from './store.js'
 
 const entry = (id, amount, seq) => ({ id, kind: id.split(':')[0], amount, seq })
 
@@ -70,6 +71,72 @@ describe('merge', () => {
 })
 
 describe('parseSaved', () => {
+  // Hand-edited or corrupted nested fields, as a player could leave them in storage.
+  const corrupt = () => ({
+    ...defaultState(),
+    looks: { notebook: true, scope: 'yes', market: true },
+    lessons: { 'w1-ch1-l1': true, 'w1-ch1-l2': 'true', 'w1-ch1-l3': null },
+    activities: { 'w1-ch1-l1': { 0: true, 1: 7 }, 'w1-ch1-l2': 'all', 'w1-ch1-l3': null },
+    calls: {
+      'w1-ch1:1': { seed: 's', startedAt: 5, answer: { guess: true, right: true, hints: 0, amount: 4000, at: 9 } },
+      'w1-ch1:2': { seed: 's', startedAt: 5, answer: 'right' },
+      'w1-ch1:3': { startedAt: 'soon' },
+      'w1-ch1:4': null,
+    },
+    tests: {
+      'w1-ch1': {
+        attempts: {
+          1: { n: 1, seed: 'a', createdAt: 1, draw: [{ id: 'w1-ch1-q01', order: [0, 1, 2] }], answers: { 'w1-ch1-q01': 0 }, startedAt: { 'w1-ch1-q01': 3 }, finished: { score: 0, passed: false, at: 4 } },
+          2: { n: 2, seed: 'b', createdAt: 2, draw: 'none', answers: {}, startedAt: {} },
+          3: null,
+          4: { n: 4, seed: 'c', createdAt: 3, draw: [{ id: 5, order: 'x' }], answers: [], startedAt: null },
+        },
+        passed: 'no',
+        best: -3,
+      },
+      'w1-ch2': 'passed',
+      'w1-ch3': { attempts: 'many', passed: true, best: 5 },
+    },
+    bosses: { 1: { attempts: { 1: { n: 1, seed: 'z', createdAt: 1, draw: [], answers: { q: 'one' }, startedAt: { q: 'now' }, hint: { questionId: 7 } } } } },
+    days: { ...defaultState().days, firstDay: '2026-12-01', played: { '2026-12-01': { lessons: ['w1-ch1-l1', 3] }, '2026-12-02': null, '2026-12-03': { lessons: 'w1-ch1-l1' }, junk: { lessons: [] } } },
+    notices: [{ id: 'n', text: 5 }, { id: 'm', text: 'ok', dismissed: 'yes' }],
+  })
+
+  it('cleans corrupted nested fields instead of keeping them', () => {
+    const p = parseSaved(JSON.stringify(corrupt()))
+    expect(p.looks).toEqual({ notebook: true, market: true })
+    expect(p.lessons).toEqual({ 'w1-ch1-l1': true })
+    expect(p.activities).toEqual({ 'w1-ch1-l1': { 0: true } })
+    expect(Object.keys(p.calls)).toEqual(['w1-ch1:1', 'w1-ch1:2'])
+    expect(p.calls['w1-ch1:1'].answer).toMatchObject({ guess: true, right: true })
+    expect(p.calls['w1-ch1:2'].answer).toBeUndefined()
+    expect(Object.keys(p.tests)).toEqual(['w1-ch1', 'w1-ch3'])
+    expect(Object.keys(p.tests['w1-ch1'].attempts)).toEqual(['1'])
+    expect(p.tests['w1-ch1']).toMatchObject({ passed: false, best: 0 })
+    expect(p.tests['w1-ch3']).toEqual({ attempts: {}, passed: true, best: 5 })
+    expect(p.bosses[1].attempts[1]).toMatchObject({ answers: {}, startedAt: {} })
+    expect(p.bosses[1].attempts[1].hint).toBeUndefined()
+    expect(p.days.played).toEqual({ '2026-12-01': { lessons: ['w1-ch1-l1'] }, '2026-12-03': { lessons: [] } })
+    expect(p.notices).toEqual([{ id: 'm', text: 'ok', dismissed: true }])
+  })
+
+  it('a store over corrupted storage loads, reads and acts without throwing', () => {
+    const m = new Map([[STORAGE_KEY, JSON.stringify(corrupt())]])
+    const storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, String(v)), removeItem: (k) => void m.delete(k) }
+    const s = createStore(storage, { now: () => new Date(2026, 11, 5, 10).getTime() })
+    expect(() => {
+      s.settle()
+      levelStatus(s.get(), 'w1-ch1')
+      view(s.get())
+      todayGoal(s.get(), '2026-12-01')
+      s.completeLesson('w1-ch1-l2')
+      s.startTest('level', 'w1-ch1')
+      s.startTest('boss', 1)
+      s.viewCall('w1-ch1', 1)
+      merge(parseSaved(JSON.stringify(corrupt())), s.get())
+    }).not.toThrow()
+  })
+
   it('returns null for junk, other versions and non-objects', () => {
     expect(parseSaved('nope')).toBe(null)
     expect(parseSaved(JSON.stringify({ version: 2 }))).toBe(null)

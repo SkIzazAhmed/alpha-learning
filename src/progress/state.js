@@ -35,6 +35,74 @@ const obj = (v) => (isObject(v) ? v : {})
 const dayOrNull = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
 const isEntry = (e) => isObject(e) && typeof e.id === 'string' && Number.isFinite(e.amount) && Number.isFinite(e.seq)
 
+// ---- cleaning what was read: anything malformed is dropped, never trusted ----
+
+const isInt = (v) => Number.isInteger(v)
+const isNum = (v) => Number.isFinite(v)
+// The entries of an object whose values pass keep (mapped by fix, which may return undefined to drop).
+function cleanMap(v, fix) {
+  const out = {}
+  for (const [k, x] of Object.entries(obj(v))) {
+    const y = fix(x, k)
+    if (y !== undefined) out[k] = y
+  }
+  return out
+}
+const onlyTrue = (v) => cleanMap(v, (x) => (x === true ? true : undefined))
+
+function cleanAnswer(a) {
+  if (!isObject(a) || typeof a.guess !== 'boolean' || typeof a.right !== 'boolean' || !isNum(a.amount)) return undefined
+  return { guess: a.guess, right: a.right, hints: isInt(a.hints) && a.hints >= 0 ? a.hints : 0, amount: a.amount, at: isNum(a.at) ? a.at : 0 }
+}
+
+function cleanCall(c) {
+  if (!isObject(c) || typeof c.seed !== 'string' || !isNum(c.startedAt)) return undefined
+  const answer = cleanAnswer(c.answer)
+  return answer ? { seed: c.seed, startedAt: c.startedAt, answer } : { seed: c.seed, startedAt: c.startedAt }
+}
+
+const isDrawEntry = (d) => isObject(d) && typeof d.id === 'string' && Array.isArray(d.order) && d.order.every(isInt)
+
+function cleanAttempt(a, key) {
+  if (!isObject(a) || a.n !== Number(key) || !isInt(a.n) || a.n < 1) return undefined
+  if (typeof a.seed !== 'string' || !isNum(a.createdAt) || !Array.isArray(a.draw) || !a.draw.every(isDrawEntry)) return undefined
+  const out = {
+    n: a.n,
+    seed: a.seed,
+    createdAt: a.createdAt,
+    draw: a.draw.map((d) => ({ id: d.id, order: [...d.order] })),
+    answers: cleanMap(a.answers, (x) => (isInt(x) ? x : undefined)),
+    startedAt: cleanMap(a.startedAt, (x) => (isNum(x) ? x : undefined)),
+  }
+  if (isObject(a.hint) && typeof a.hint.questionId === 'string' && Array.isArray(a.hint.crossed) && a.hint.crossed.every(isInt)) {
+    out.hint = { questionId: a.hint.questionId, crossed: [...a.hint.crossed] }
+  }
+  if (a.finished !== undefined) {
+    const f = a.finished
+    if (!isObject(f) || !isInt(f.score) || typeof f.passed !== 'boolean') return undefined
+    out.finished = { score: f.score, passed: f.passed, at: isNum(f.at) ? f.at : 0 }
+  }
+  return out
+}
+
+function cleanRecord(r) {
+  if (!isObject(r)) return undefined
+  return {
+    attempts: cleanMap(r.attempts, cleanAttempt),
+    passed: r.passed === true,
+    best: isInt(r.best) && r.best >= 0 ? r.best : 0,
+  }
+}
+
+function cleanPlayed(v) {
+  const out = {}
+  for (const [day, x] of Object.entries(obj(v))) {
+    if (!dayOrNull(day) || !isObject(x)) continue
+    out[day] = { lessons: Array.isArray(x.lessons) ? x.lessons.filter((id) => typeof id === 'string') : [] }
+  }
+  return out
+}
+
 // Reads a saved JSON string; null when it is not a usable version-1 state.
 export function parseSaved(raw) {
   let data
@@ -49,13 +117,13 @@ export function parseSaved(raw) {
   return {
     ...base,
     theme: typeof data.theme === 'string' ? data.theme : base.theme,
-    looks: { ...obj(data.looks), notebook: true },
+    looks: { ...onlyTrue(data.looks), notebook: true },
     sound: data.sound === true,
-    lessons: obj(data.lessons),
-    activities: obj(data.activities),
-    calls: obj(data.calls),
-    tests: obj(data.tests),
-    bosses: obj(data.bosses),
+    lessons: onlyTrue(data.lessons),
+    activities: cleanMap(data.activities, (x) => (isObject(x) ? onlyTrue(x) : undefined)),
+    calls: cleanMap(data.calls, cleanCall),
+    tests: cleanMap(data.tests, cleanRecord),
+    bosses: cleanMap(data.bosses, cleanRecord),
     ledger: Array.isArray(data.ledger) ? data.ledger.filter(isEntry) : [],
     days: {
       firstDay: dayOrNull(days.firstDay),
@@ -63,10 +131,10 @@ export function parseSaved(raw) {
       settledThrough: dayOrNull(days.settledThrough),
       coveredThrough: dayOrNull(days.coveredThrough),
       streak: Number.isInteger(days.streak) && days.streak >= 0 ? days.streak : 0,
-      played: obj(days.played),
+      played: cleanPlayed(days.played),
     },
     resetAt: Number.isFinite(data.resetAt) && data.resetAt > 0 ? data.resetAt : 0,
-    notices: tidyNotices(Array.isArray(data.notices) ? data.notices.filter((n) => isObject(n) && typeof n.id === 'string' && typeof n.text === 'string') : []),
+    notices: tidyNotices(Array.isArray(data.notices) ? data.notices.filter((n) => isObject(n) && typeof n.id === 'string' && typeof n.text === 'string').map((n) => (n.dismissed ? { id: n.id, text: n.text, dismissed: true } : { id: n.id, text: n.text })) : []),
   }
 }
 
